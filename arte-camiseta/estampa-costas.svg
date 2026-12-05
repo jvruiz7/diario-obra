@@ -1,0 +1,73 @@
+<svg id="art" width="1500" height="1800" viewBox="0 0 1500 1800" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <radialGradient id="core" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#fff7d6"/><stop offset=".25" stop-color="#fbbf24"/>
+    <stop offset=".6" stop-color="#dc2626"/><stop offset="1" stop-color="#7f1d1d" stop-opacity=".15"/>
+  </radialGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fafafa"/><stop offset=".48" stop-color="#d4d4d8"/>
+    <stop offset=".52" stop-color="#71717a"/><stop offset="1" stop-color="#e4e4e7"/>
+  </linearGradient>
+  <linearGradient id="fire" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fde68a"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#dc2626"/>
+  </linearGradient>
+  <!-- halftone dots used to fade the portal into the shirt -->
+  <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <circle cx="7" cy="7" r="3.2" fill="#fff"/>
+  </pattern>
+  <radialGradient id="fadeR" cx="50%" cy="50%" r="50%">
+    <stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/>
+  </radialGradient>
+  <mask id="halftoneMask"><rect width="1500" height="1800" fill="url(#fadeR)"/></mask>
+  <!-- distressed print texture -->
+  <filter id="grunge" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3.2 2.45" result="m"/>
+    <feComposite in="SourceGraphic" in2="m" operator="in"/>
+  </filter>
+  <clipPath id="ring"><circle cx="750" cy="700" r="430"/></clipPath>
+</defs>
+
+<g filter="url(#grunge)">
+  <!-- header line -->
+  <g font-family="JetBrains Mono" font-weight="800" fill="#e4e4e7" font-size="22" letter-spacing="8">
+    <text x="120" y="110">CHAPTER_06</text>
+    <text x="1380" y="110" text-anchor="end">EARTH · LAST LINE</text>
+  </g>
+  <rect x="120" y="132" width="1260" height="4" fill="#e4e4e7"/>
+
+  <!-- halftone halo -->
+  <g mask="url(#halftoneMask)"><circle cx="750" cy="700" r="600" fill="url(#dots)" opacity=".55"/></g>
+
+  <!-- rays -->
+  <g transform="translate(750 700)" fill="#fbbf24" opacity=".9" id="rays"><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(0)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(7.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(15)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(22.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(30)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(37.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(45)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(52.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(60)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(67.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(75)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(82.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(90)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(97.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(105)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(112.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(120)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(127.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(135)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(142.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(150)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(157.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(165)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(172.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(180)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(187.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(195)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(202.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(210)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(217.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(225)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(232.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(240)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(247.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(255)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(262.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(270)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(277.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(285)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(292.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(300)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(307.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(315)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(322.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(330)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(337.5)" opacity="0.5"/><polygon points="-4.5,-440 4.5,-440 0,-640" transform="rotate(345)" opacity="1"/><polygon points="-2.2,-440 2.2,-440 0,-560" transform="rotate(352.5)" opacity="0.5"/></g>
+
+  <!-- portal -->
+  <circle cx="750" cy="700" r="430" fill="url(#core)"/>
+  <g clip-path="url(#ring)" stroke="#111" stroke-width="7" fill="none" id="cracks">
+    <path d="M750 700 L520 330 M750 700 L1010 360 M750 700 L1160 760 M750 700 L960 1110 M750 700 L520 1100 M750 700 L330 640"/>
+    <path d="M630 510 L560 520 M880 520 L950 470 M960 730 L1050 690 M850 900 L930 930 M640 900 L590 960 M540 670 L470 720" stroke-width="4"/>
+  </g>
+  <circle cx="750" cy="700" r="430" fill="none" stroke="#fafafa" stroke-width="10"/>
+  <circle cx="750" cy="700" r="458" fill="none" stroke="#fafafa" stroke-width="3" stroke-dasharray="4 14"/>
+
+  <!-- six power shards = six heroes (original emblem, no character marks) -->
+  <g transform="translate(750 700)" id="shards"><g transform="rotate(0)"><polygon points="0,-80 46,-140 0,-395 -46,-140" fill="#ef4444" stroke="#111" stroke-width="8" stroke-linejoin="round"/><polygon points="0,-80 46,-140 0,-395" fill="#000" opacity="0.28"/></g><g transform="rotate(60)"><polygon points="0,-80 46,-140 0,-395 -46,-140" fill="#f59e0b" stroke="#111" stroke-width="8" stroke-linejoin="round"/><polygon points="0,-80 46,-140 0,-395" fill="#000" opacity="0.28"/></g><g transform="rotate(120)"><polygon points="0,-80 46,-140 0,-395 -46,-140" fill="#3b82f6" stroke="#111" stroke-width="8" stroke-linejoin="round"/><polygon points="0,-80 46,-140 0,-395" fill="#000" opacity="0.28"/></g><g transform="rotate(180)"><polygon points="0,-80 46,-140 0,-395 -46,-140" fill="#22c55e" stroke="#111" stroke-width="8" stroke-linejoin="round"/><polygon points="0,-80 46,-140 0,-395" fill="#000" opacity="0.28"/></g><g transform="rotate(240)"><polygon points="0,-80 46,-140 0,-395 -46,-140" fill="#a855f7" stroke="#111" stroke-width="8" stroke-linejoin="round"/><polygon points="0,-80 46,-140 0,-395" fill="#000" opacity="0.28"/></g><g transform="rotate(300)"><polygon points="0,-80 46,-140 0,-395 -46,-140" fill="url(#metal)" stroke="#111" stroke-width="8" stroke-linejoin="round"/><polygon points="0,-80 46,-140 0,-395" fill="#000" opacity="0.28"/></g></g>
+  <circle cx="750" cy="700" r="70" fill="#fff7d6"/>
+  <circle cx="750" cy="700" r="70" fill="none" stroke="#111" stroke-width="8"/>
+  <path d="M750 655 L762 690 L798 690 L769 711 L780 746 L750 724 L720 746 L731 711 L702 690 L738 690Z" fill="#111"/>
+
+  <!-- title -->
+  <text x="750" y="1250" text-anchor="middle" font-family="Anton" font-size="150" letter-spacing="38" fill="#fafafa">HEROES</text>
+  <text x="755" y="1530" text-anchor="middle" font-family="Anton" font-size="330" letter-spacing="10" fill="none" stroke="#dc2626" stroke-width="6">UNITE</text>
+  <text x="750" y="1520" text-anchor="middle" font-family="Anton" font-size="330" letter-spacing="10" fill="url(#fire)">UNITE</text>
+
+  <!-- footer -->
+  <rect x="120" y="1580" width="1260" height="4" fill="#e4e4e7"/>
+  <g font-family="JetBrains Mono" font-weight="500" fill="#e4e4e7" font-size="21" letter-spacing="6">
+    <text x="120" y="1630">ONE WORLD. SIX POWERS. NO RETREAT.</text>
+    <text x="120" y="1668" fill="#a1a1aa">WHEN WORLDS COLLIDE — 12.2026</text>
+  </g>
+  <g id="barcode" transform="translate(1100 1606)"><rect x="0" y="0" width="7.800000000000001" height="72" fill="#e4e4e7"/><rect x="10.4" y="0" width="5.2" height="72" fill="#e4e4e7"/><rect x="18.200000000000003" y="0" width="10.4" height="72" fill="#e4e4e7"/><rect x="31.200000000000003" y="0" width="2.6" height="72" fill="#e4e4e7"/><rect x="41.60000000000001" y="0" width="5.2" height="72" fill="#e4e4e7"/><rect x="49.40000000000001" y="0" width="2.6" height="72" fill="#e4e4e7"/><rect x="57.20000000000002" y="0" width="7.800000000000001" height="72" fill="#e4e4e7"/><rect x="67.60000000000001" y="0" width="5.2" height="72" fill="#e4e4e7"/><rect x="83.20000000000002" y="0" width="2.6" height="72" fill="#e4e4e7"/><rect x="88.4" y="0" width="5.2" height="72" fill="#e4e4e7"/><rect x="96.2" y="0" width="7.800000000000001" height="72" fill="#e4e4e7"/><rect x="109.2" y="0" width="2.6" height="72" fill="#e4e4e7"/><rect x="114.39999999999999" y="0" width="10.4" height="72" fill="#e4e4e7"/><rect x="130" y="0" width="2.6" height="72" fill="#e4e4e7"/><rect x="140.4" y="0" width="2.6" height="72" fill="#e4e4e7"/><rect x="148.2" y="0" width="5.2" height="72" fill="#e4e4e7"/></g>
+</g>
+</svg>
