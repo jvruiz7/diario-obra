@@ -174,6 +174,10 @@ th:first-child{background:var(--panel-2)}
 :root[data-office=dark_studio] .msg.route :is(time,.doc){color:var(--soft)}
 :root[data-office=dark_studio] .msg.route .kind{color:var(--rc)}
 .msg.sys{display:block;color:var(--soft)}
+#duty{padding:8px 4px 10px;border-bottom:1px solid var(--hair);max-height:42%;overflow-y:auto;flex:none}
+:root[data-office=dark_studio] #duty{padding:12px}
+#duty ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}#duty li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:6px}
+#duty .late{font-weight:700}
 
 /* mural de recados */
 #board{grid-area:board;display:flex;flex-direction:column;max-height:38vh}
@@ -269,6 +273,7 @@ th:first-child{background:var(--panel-2)}
   <nav id="mtabs" role="tablist" aria-label="Painéis"><button role="tab" data-t="feed" aria-selected="true">Diário</button><button role="tab" data-t="board" aria-selected="false">Mural</button></nav>
   <aside id="feed" aria-label="Feed de atividades">
     <div class="bar"><h2>Diário</h2><div class="pick" id="filter" role="group" aria-label="Filtrar atividades"><button data-f="all" aria-pressed="true">Tudo</button><button data-f="handoff" aria-pressed="false">Entregas</button><button data-f="growth" aria-pressed="false">Growth</button></div></div>
+    <section id="duty" hidden aria-label="Plantão"></section>
     <div id="msgs" role="log" aria-label="Mensagens da equipe" tabindex="0"></div>
   </aside>
   <section id="board" aria-label="Mural de recados, quadro Kanban">
@@ -1263,7 +1268,7 @@ const live = {
     if (!state || !Array.isArray(state.agents) || !Array.isArray(state.tasks) || !Array.isArray(state.events)) return;
     if (via === "file" && this.sock) return;
     this.state = state; this.link = via; if (mode === "idle") setMode("live"); else hud.link();
-    applyUi(state.ui);
+    applyUi(state.ui); hud.duty();
     if (mode === "live") this.feed();
     for (const [agent, m] of Object.entries(state.agent_state || {})) pulse.take({...m, agent});
   },
@@ -1890,16 +1895,28 @@ const hud = {
   rebuild() { $("msgs").replaceChildren(); this.sig = {}; this.cols.clear(); director.history.slice(-120).forEach(e => this.feed(e, true)); this.empty(); $("msgs").scrollTop = 1e9; this.dirty = true; },
   refresh() { this.dirty = true; },
   empty() { const m = $("msgs"); if (!m.childElementCount) m.append(el("p", {class: "msg sys", "data-empty": ""}, mode === "live" && !live.state ? "Ponte ligada. O diário começa quando o Claude abrir um projeto." : "O diário começa assim que a equipe receber um projeto.")); },
-  tick(now) { if (now - this.at < 130) return; this.at = now; this.party(); if (!this.dirty) return; this.dirty = false; this.top(); this.board(); this.agent(); },
+  tick(now) { if (now - this.at < 130) return; this.at = now; if (now - (this.dutyAt || 0) > 2e4) { this.dutyAt = now; this.duty(); } this.party(); if (!this.dirty) return; this.dirty = false; this.top(); this.board(); this.agent(); },
 
   /* barra superior */
   top() {
     const {project: p, tasks} = director.view, all = [...tasks.values()], done = all.filter(t => t.column === "done").length;
     $("pname").textContent = p ? p.name : "Escritório virtual"; $("size").hidden = !(p && p.size_label); $("size").textContent = p && p.size_label || ""; $("size").title = p && p.size_label ? `Tamanho do pedido: ${p.size_label.toLowerCase()}` : "";
     const pct = all.length ? Math.round(all.reduce((n, t) => n + (t.column === "done" ? 100 : t.column === "review" ? 85 : (t.progress || 0) * .8), 0) / all.length) : 0;
-    $("ptext").textContent = !p ? (mode === "live" ? "Sem projeto aberto" : "Nenhum projeto aberto") : p.status === "done" ? "Entregue" : all.length ? (innerWidth <= 900 ? `${done}/${all.length} · ${pct}%` : `${done} de ${all.length} tarefa${all.length > 1 ? "s" : ""} · ${pct}%`) : p.type_label || "Planejando"; $("pbar").style.width = pct + "%";
+    $("ptext").textContent = !p ? (mode === "live" ? "Sem projeto aberto" : "Nenhum projeto aberto") : p.status === "done" ? (mode === "live" && live.state && live.state.duty ? "De plantão" : "Entregue") : all.length ? (innerWidth <= 900 ? `${done}/${all.length} · ${pct}%` : `${done} de ${all.length} tarefa${all.length > 1 ? "s" : ""} · ${pct}%`) : p.type_label || "Planejando"; $("pbar").style.width = pct + "%";
+  },
+  /* plantão: horários agendados de verdade e o que está pendente entre um pedido e outro */
+  duty() {
+    const box = $("duty"), d = mode === "live" && live.state && live.state.duty; box.hidden = !d; if (!d) return;
+    const now = Date.now(), DAY = 864e5, base = Math.floor(now / DAY) * DAY, slots = [-1, 0, 1].flatMap(k => (d.rounds_utc || []).map(t => { const [h, m] = t.split(":").map(Number); return base + k * DAY + (h * 60 + m) * 6e4; })).sort((a, b) => a - b);
+    const when = t => { const a = new Date(t), days = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) - new Date(new Date().setHours(0, 0, 0, 0))) / DAY); return (days === 0 ? "hoje" : days === 1 ? "amanhã" : days === -1 ? "ontem" : a.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"})) + ", " + hour(t); };
+    const next = slots.find(t => t > now), last = slots.filter(t => t <= now).pop(), seen = Math.max(Date.parse(d.last_at) || 0, Date.parse(d.since) || 0), missed = last && seen < last - 9e5 && now - last > 54e5;
+    const today = new Date().toLocaleDateString("sv-SE"), sig = JSON.stringify([d, when(next), missed, today]); if (sig === this.sig.duty) return; this.sig.duty = sig;
+    box.replaceChildren(...[el("p", {}, el("span", {class: "strong"}, "De plantão"), next ? " · próxima ronda " + when(next) : ""),
+      missed ? el("p", {class: "late"}, `A ronda de ${when(last)} não aconteceu.`) : d.last_at ? el("p", {class: "muted"}, "Última ronda: " + when(Date.parse(d.last_at))) : null,
+      (d.items || []).length ? el("ul", {}, ...d.items.map(x => el("li", {class: x.due && x.due < today ? "late" : ""}, el("span", {class: "muted"}, x.due ? x.due.slice(8, 10) + "/" + x.due.slice(5, 7) : "—"), el("span", {}, x.text + (x.due && x.due < today ? " (atrasado)" : ""))))) : null].filter(Boolean));
   },
   link() {
+    this.duty();
     const m = $("mode"), names = {idle: "Modo Demo / Offline", live: live.link === "ws" ? "Ao vivo" : live.link === "cloud" ? "Ao vivo" : live.link === "file" ? "Ao vivo (arquivo)" : "Reconectando", sim: "Simulação", replay: "Replay"};
     m.dataset.m = mode; m.textContent = names[mode]; m.title = {idle: "Nenhuma conexão com ws://localhost:8765 nem com office-state.json", live: live.link === "ws" ? "Conectado à ponte WebSocket" : live.link === "file" ? "Lendo office-state.json; ligue a ponte para tempo real" : live.link === "cloud" ? "Lendo o banco desta página" : "A conexão caiu; tentando de novo", sim: "Dados inventados para demonstração", replay: "Gravação de um projeto"}[mode];
     const real = !!live.state || !!live.sock; $("back").hidden = mode !== "sim" && !(mode === "replay" && real); $("back").textContent = real ? "Ao vivo" : replay.data ? "Replay" : "Sair"; $("sim").textContent = mode === "sim" ? "Recomeçar" : "Simular";

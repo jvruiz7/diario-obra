@@ -238,6 +238,22 @@ Encerre a ponte se você a iniciou e o usuário não quiser continuar olhando.
 - Sem projeto aberto, o painel mostra "Modo Demo / Offline" e um botão para simular um lançamento
   completo. A simulação usa marcas e números inventados: não os trate como dados.
 
+## Plantão: o escritório entre um pedido e outro
+
+Quando o usuário quer o escritório funcionando o tempo todo, o que falta não é animação, é trabalho com hora
+marcada. Ninguém trabalha entre um pedido e outro sem uma sessão do Claude rodando, então:
+
+1. **Agende rondas de verdade** com o que a máquina oferece (tarefa agendada do Claude, cron). Poucas por dia: cada
+   uma gasta o uso do plano. Prefira sessão nova e curta a acordar uma conversa longa.
+2. **Mostre no painel**, com os mesmos horários da agenda e o fuso deles:
+   `office duty --at 07:43 --at 16:43 --offset -4 --item "2026-12-28|Autorizar o anúncio" --item "Número do CNPJ"`.
+   O painel conta a próxima ronda, lista até 6 pendências e avisa sozinho quando uma ronda não aconteceu.
+3. **Na ronda**, abra com `quick`, confira o combinado, atualize as pendências com `duty --round --item ...` e
+   feche com `done`. Sem novidade, diga isso em uma linha. Ronda não envia mensagem, não gasta e não publica nada
+   que o usuário não tenha autorizado.
+
+O plantão continua de um projeto para o outro; `duty --off` desliga. Desligue também a agenda.
+
 ## Problemas comuns
 
 | Sintoma | Causa e saída |

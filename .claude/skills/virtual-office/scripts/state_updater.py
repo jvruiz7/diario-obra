@@ -580,12 +580,14 @@ def open_office(args, plan):
     active = (set(CORE) | set(kind["team"] if whole else ()) | set(DEV_IDS[:devs]) | extra | assigned) - without
 
     with office.lock():
+        duty = None
         if office.state_path.exists():
             office.load()
             if office.state["project"]["status"] != "done" and not args.force:
                 raise OfficeError("Já existe um projeto aberto aqui: \"%s\". Encerre com `finish`, use outra "
                                   "pasta com --dir, ou recomece com --force (o anterior é arquivado)."
                                   % office.state["project"]["name"])
+            duty = office.state.get("duty")        # o plantão é do escritório, não do projeto
             archive = office.dir / "archive" / time.strftime("%Y%m%d-%H%M%S")
             archive.mkdir(parents=True, exist_ok=True)
             for name in (STATE_FILE, EVENTS_FILE):
@@ -608,6 +610,8 @@ def open_office(args, plan):
             "agents": [new_agent(a, a["id"] in active) for a in ROSTER],
             "tasks": [], "approved_files": {}, "events": [],
         }
+        if duty:
+            office.state["duty"] = duty
         ceo = office.agent("ceo")
         ceo.update(location="desk_ceo", status="thinking", bubble="Projeto novo na mesa!")
         office.emit("project", "ceo", text="Pedido recebido: " + clip(args.request, 200))
@@ -1536,6 +1540,62 @@ def cmd_theme(args):
         say_ok(office, "tema: %s, hora do dia: %s" % (ui["theme_mode"], ui["time_of_day"]))
 
 
+# ---------------------------------------------------------------- plantão
+
+def clock_utc(text, offset):
+    """"07:43" no fuso -4 vira "11:43" em UTC, que é o que o painel guarda."""
+    try:
+        hour, minute = (int(x) for x in str(text).split(":"))
+    except ValueError:
+        hour, minute = -1, 0
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        raise OfficeError("Horário inválido: %s. Use HH:MM." % text)
+    total = (hour * 60 + minute - int(round(offset * 60))) % 1440
+    return "%02d:%02d" % divmod(total, 60)
+
+
+def duty_item(text):
+    due, bar, rest = str(text).partition("|")
+    if not bar:
+        due, rest = "", text
+    due = due.strip()
+    if due:
+        try:
+            time.strptime(due, "%Y-%m-%d")
+        except ValueError:
+            raise OfficeError("Prazo inválido: %s. Use \"AAAA-MM-DD|o que falta\"." % due)
+    if not clip(rest, 110):
+        raise OfficeError("Diga o que falta em cada --item.")
+    return {"text": clip(rest, 110), "due": due}
+
+
+def cmd_duty(args):
+    """Rondas com hora marcada. Só registre horários que existem de verdade numa agenda ou cron."""
+    with session(args.dir) as office:
+        if args.off:
+            office.state.pop("duty", None)
+            say_ok(office, "plantão desligado")
+            return
+        duty = office.state.get("duty")
+        if args.at:
+            if args.offset is None or not -12 <= args.offset <= 14:
+                raise OfficeError("Diga o fuso dos horários em --offset, de -12 a 14 (Brasília é -3).")
+            duty = dict(duty or {"items": [], "last_at": None}, since=now(),
+                        rounds_utc=sorted({clock_utc(t, args.offset) for t in args.at}))
+        if not duty:
+            raise OfficeError("O plantão está desligado. Ligue com `duty --at 08:00 --offset -3`, depois de agendar "
+                              "a ronda de verdade.")
+        if args.item is not None:
+            if len(args.item) > 6:
+                raise OfficeError("No máximo 6 pendências no plantão: deixe só o que tem prazo ou espera alguém.")
+            duty["items"] = sorted((duty_item(x) for x in args.item if x.strip()), key=lambda x: x["due"] or "9")
+        if args.round:
+            duty["last_at"] = now()
+        office.state["duty"] = duty
+        say_ok(office, "plantão: rondas às %s (UTC), %d pendência%s" % (
+            " e ".join(duty["rounds_utc"]), len(duty["items"]), "" if len(duty["items"]) == 1 else "s"))
+
+
 # ---------------------------------------------------------------- leitura
 
 def print_tasks(office):
@@ -1774,6 +1834,12 @@ def build_parser():
     add("validate", cmd_validate, "confere a consistência do estado")
     p = add("theme", cmd_theme, "troca o visual do painel e a hora do dia")
     p.add_argument("mode", nargs="?", choices=THEMES), p.add_argument("--time", choices=TIMES)
+    p = add("duty", cmd_duty, "plantão: horários das rondas e o que está pendente entre um pedido e outro")
+    p.add_argument("--at", action="append", help="horário de uma ronda, HH:MM; repita para mais de uma")
+    p.add_argument("--offset", type=float, help="fuso desses horários em relação ao UTC (Brasília: -3)")
+    p.add_argument("--item", action="append", help="\"AAAA-MM-DD|o que falta\"; repita. Troca a lista; \"\" limpa")
+    p.add_argument("--round", action="store_true", help="registra que uma ronda acabou de ser feita")
+    p.add_argument("--off", action="store_true", help="desliga o plantão")
     p = add("export", cmd_export, "gera um HTML único com o replay do projeto")
     p.add_argument("--out")
     return parser

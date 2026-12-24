@@ -73,6 +73,7 @@ com `*` e, com a ponte ligada, `office-bridge.js` (porta e senha da sessão).
 | `project.size` · `size_label` | `small` Pequeno · `medium` Médio · `large` Grande. Ausente em estados 1.2: vale como `large` |
 | `project.size_auto` | `true`: sobe sozinho quando entram tarefas. `false`: fixado com `size` ou `--size` |
 | `project.status` | `planning` · `running` · `blocked` · `done` |
+| `duty` | Opcional. Plantão entre pedidos: `rounds_utc` (`["11:43"]`), `since`, `last_at` e `items` (`{"text", "due"}`, até 6). Passa de um projeto para o outro. Sem ele, o painel não mostra plantão |
 | `ui.theme_mode` | `cozy` · `dark_studio` |
 | `ui.time_of_day` | `auto` · `morning` · `golden` · `night` (só afeta o Cozy) |
 | `ui.updated_at` | `null` = padrão; o painel só obedece a uma escolha mais nova que a do navegador |
