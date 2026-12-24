@@ -19,8 +19,9 @@ usuário mudar de ideia, atualize este arquivo.
 ## Escritório em tempo integral
 
 O usuário pediu em 24/12/2026: "O escritório tem que funcionar full time". Entre os pedidos, o escritório faz duas
-rondas por dia, às 7h43 e às 16h43 de Boa Vista (UTC-4), pela tarefa agendada "Ronda do escritório". Cada ronda
-roda numa sessão nova: confere site, contatos de venda e prazos, e atualiza o painel.
+rondas por dia, às 7h43 e às 16h43 de Boa Vista (UTC-4), pela tarefa agendada "Ronda do escritório (plantão)". As rondas
+rodam na sessão "Plantão do escritório", separada desta para gastar menos: conferem site, contatos de venda e
+prazos, e atualizam o painel.
 
 - Ao fechar um pedido que muda prazos ou pendências, atualize a lista do plantão com `duty --item` (até 6) e
   sincronize o painel.
