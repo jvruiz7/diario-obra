@@ -1009,7 +1009,7 @@ const slotsTaken = new Map();      // "lugar:índice" -> id do agente
 class Actor {
   constructor(agent) {
     this.id = agent.id; this.agent = agent; this.x = 4 * T + 8; this.y = 12 * T + 8; this.lift = 0; this.dir = "down"; this.path = []; this.spot = null; this.slot = null;
-    this.status = "idle"; this.bubble = ""; this.bubbleAt = -1e9; this.carry = false; this.phase = Math.random() * 1000; this.walked = 0; this.onArrive = null; this.place = null;
+    this.status = "idle"; this.bubble = ""; this.bubbleAt = -1e9; this.carry = false; this.phase = Math.random() * 1000; this.walked = 0; this.onArrive = null; this.place = null; this.tip = null; this.push = 0; this.goal = 0; this.freeAt = 0;
   }
   /* x e y são a posição no chão, em unidades do mundo; quem projeta para a tela é o desenho. */
   tile() { return !this.path.length && this.spot ? [this.spot.x, this.spot.y] : [clamp(Math.floor((this.x - .01) / T), 0, W - 1), clamp(Math.floor(this.y / T), 0, H - 1)]; }
@@ -1696,7 +1696,7 @@ function zoomTo(z, px = vw / 2, py = vh / 2) { const f = fitZoom().z; z = clamp(
 function resize() { const b = stage.getBoundingClientRect(); vw = Math.max(1, b.width); vh = Math.max(1, b.height); dpr = Math.min(devicePixelRatio || 1, sharp); view.width = Math.round(vw * dpr); view.height = Math.round(vh * dpr); if (cam.fit) fit(true); }
 const toScreen = (x, y) => [(x - cam.x) * cam.z + vw / 2, (y - cam.y) * cam.z + vh / 2];   // px de arte -> px da página
 const toArt = (x, y) => [(x - vw / 2) / cam.z + cam.x, (y - vh / 2) / cam.z + cam.y];
-const headOf = a => iso(a.x, a.y, a.lift + (a.seated ? 30 : 34));
+const headOf = a => { const [x, y] = iso(a.x, a.y, a.lift); return [Math.round(x), Math.round(y) - (a.seated ? 30 : 34)]; };   // mesmo arredondamento do sprite: nada treme em relação a ele
 function actorAt(px, py) {
   const [x, y] = toArt(px, py), pad = Math.max(0, 10 / cam.z - 8); let best = null, key = -1;
   for (const a of actors.values()) { const [sx, sy] = iso(a.x, a.y, a.lift); if (Math.abs(x - sx) < 10 + pad && y < sy + 3 + pad && y > sy - 35 - pad && a.x + a.y > key) { best = a; key = a.x + a.y; } }
@@ -1717,7 +1717,7 @@ const badges = {};
 function badge(status, f) {
   const key = status + (status === "thinking" ? f : ""); return badges[key] = badges[key] || sprite(13, 14, r => {
     const c = STATUS[status].color; r(1, 1, 11, 9, c); r(2, 1, 9, 1, tone(c, .4)); r(5, 10, 3, 1, c); r(6, 11, 1, 1, c);
-    if (status === "thinking") { for (let i = 0; i < 3; i++) r(3 + i * 3, i === f ? 4 : 5, 2, 2, i <= f ? INK : tone(c, -.3)); } else ICONS[status].forEach((row, y) => [...row].forEach((p, x) => { if (p === "#") r(4 + x, 3 + y, 1, 1, INK); }));
+    if (status === "thinking") { for (let i = 0; i < 3; i++) r(3 + i * 3, 5, 2, 2, i <= f ? INK : tone(c, -.3)); } else ICONS[status].forEach((row, y) => [...row].forEach((p, x) => { if (p === "#") r(4 + x, 3 + y, 1, 1, INK); }));
   }, INK);
 }
 const rings = {};
@@ -1758,11 +1758,11 @@ function poseOf(a, t) {
   const coffee = a.place === "coffee" && a.status !== "blocked", sipping = coffee && (t + a.phase * 7) % 5200 < 900 ? 1 : 0;
   if (a.seated) return a.atDesk && a.status === "working" ? ["type", Math.floor((t + a.phase) / 130) % 2] : coffee ? ["sip", sipping] : ["sit", 0];
   if (a.carry) return ["carry", -1]; if (coffee) return ["mug", sipping];
-  return (t + a.phase) % 3600 < 130 ? ["blink", 0] : ["stand", Math.floor((t + a.phase) / 620) % 2];
+  return (t + a.phase) % 3600 < 130 ? ["blink", 0] : ["stand", Math.floor((t + a.phase * 3) / 1500) % 2];
 }
 function drawActor(g, a, t) {
   const [x, y] = iso(a.x, a.y, a.lift), X = Math.round(x), Y = Math.round(y), c = STATUS[a.status].color, [pose, f] = poseOf(a, t), s = person(a.agent, a.dir, pose, f);
-  if (!a.lift) g.drawImage(ring(c, a.status === "idle" || calm ? 0 : Math.round(1 + Math.sin(t / 340 + a.phase))), X - 16, Y - 9);
+  if (!a.lift) g.drawImage(ring(c, a.status === "idle" ? 0 : 1), X - 16, Y - 9);
   if (hover === a.id || picked === a.id) g.drawImage(halo(s), X - 15, Y - 36);
   g.drawImage(s, X - 14, Y - 35);
   if ((pose === "mug" || pose === "sip") && !calm) { const q = (t / 1700 + a.phase) % 1, dx = a.dir === "right" ? 4 : a.dir === "down" ? -5 : a.dir === "up" ? 9 : -10; g.fillStyle = "#ffffff"; g.globalAlpha = (1 - q) * .6; g.fillRect(X + dx + Math.round(Math.sin(q * 6)), Y - 19 - Math.round(q * 8), 1, 2); g.globalAlpha = 1; }
@@ -1825,7 +1825,7 @@ function render() {
 function crossfade() { if (calm || view.width < 2) return; const c = canvas(view.width, view.height); c.getContext("2d").drawImage(view, 0, 0); fade = {c, at: performance.now()}; }
 
 /* Textos em resolução de tela: placas, nomes, ícones e balões. */
-const measured = new Map();
+const measured = new Map(); let tipAt = 0;
 function wrap(text, font, max) {
   const key = font + max + text; if (measured.has(key)) return measured.get(key);
   ctx.font = font; let lines = [], cur = ""; for (const w of text.split(" ")) { const next = cur ? cur + " " + w : w; if (cur && ctx.measureText(next).width > max) { lines.push(cur); cur = w; } else cur = next; } if (cur) lines.push(cur);
@@ -1844,12 +1844,18 @@ function overlay(t) {
   for (const a of order) {
     const age = t - a.bubbleAt, again = (a.status === "working" || a.status === "thinking") && (t + a.phase * 9) % 15000 < 3400, open = a.bubble && (age < 3600 + a.bubble.length * 25 || a.status === "blocked" || again || hover === a.id || picked === a.id), [x, top] = toScreen(...headOf(a));
     if (x < -80 || x > vw + 80 || top < -80 || top > vh + 80) continue;
-    if (!open) { const s = badge(a.status, Math.floor(t / 380) % 3), k = Math.max(1, R(Math.max(z, 1.1) * dpr)) / dpr, bob = calm ? 0 : R(Math.sin(t / 420 + a.phase) * 1.2); ctx.drawImage(s, R(x - 6.5 * k), R(top - 14 * k + bob), 13 * k, 14 * k); } else talks.push([a, x, top]);
+    if (!open) { const s = badge(a.status, calm ? 2 : Math.floor(t / 700) % 3), k = Math.max(1, R(Math.max(z, 1.1) * dpr)) / dpr; ctx.drawImage(s, R(x - 6.5 * k), R(top - 14 * k), 13 * k, 14 * k); a.push = a.goal = 0; } else talks.push([a, x, top]);
   }
+  const now = performance.now(), ease = calm ? 1 : 1 - Math.exp(-Math.min(100, now - tipAt) / 150); tipAt = now;
+  talks.sort((p, q) => p[0].bubbleAt - q[0].bubbleAt || (p[0].id < q[0].id ? -1 : 1));
   for (const [a, x, top] of talks) {
-    const {lines, w} = wrap(a.bubble, font, small ? 120 : 158), lh = bs * (dark ? 1.25 : .95), bw = w + 16, bh = lines.length * lh + 11; let bx = clamp(x - bw / 2, 4, Math.max(4, vw - bw - 4)), by = top - bh - 8;
-    for (let guard = 0; guard < 12; guard++) { const hit = placed.find(p => bx < p.x + p.w + 3 && bx + bw + 3 > p.x && by < p.y + p.h + 3 && by + bh + 3 > p.y); if (!hit) break; by = hit.y - bh - 4; }
-    by = Math.max(by, 2); placed.push({x: bx, y: by, w: bw, h: bh});
+    const {lines, w} = wrap(a.bubble, font, small ? 120 : 158), lh = bs * (dark ? 1.25 : .95), bw = w + 16, bh = lines.length * lh + 11; let bx = clamp(x - bw / 2, 4, Math.max(4, vw - bw - 4)); const base = top - bh - 8;
+    const hits = y => placed.find(p => bx < p.x + p.w + 3 && bx + bw + 3 > p.x && y < p.y + p.h + 3 && y + bh + 3 > p.y), climb = () => { let y = base; for (let guard = 0; guard < 12; guard++) { const hit = hits(y); if (!hit) break; y = hit.y - bh - 4; } return base - y; };
+    if (a.tip !== a.bubble) { a.tip = a.bubble; a.goal = a.push = climb(); a.freeAt = now; }              // fala nova: já nasce no lugar certo
+    else if (hits(base - a.goal)) { a.goal = climb(); a.freeAt = now; }                                    // bateu em outro: procura vaga
+    else if (a.goal && hits(base)) a.freeAt = now; else if (a.goal && now - a.freeAt > 900) a.goal = 0;    // só desce depois de o caminho ficar livre
+    a.push += (a.goal - a.push) * ease; if (Math.abs(a.goal - a.push) < .6) a.push = a.goal;
+    let by = Math.max(base - a.push, 2); placed.push({x: bx, y: Math.max(base - a.goal, 2), w: bw, h: bh});
     const c = STATUS[a.status].color, tail = clamp(R(x), R(bx) + 10, R(bx) + R(bw) - 10); bx = R(bx); by = R(by); const w2 = R(bw), h2 = R(bh);
     ctx.fillStyle = rim; ctx.fillRect(bx, by + 3, w2, h2 - 6); ctx.fillRect(bx + 3, by, w2 - 6, h2);
     ctx.fillStyle = paper; ctx.fillRect(bx + 3, by + 3, w2 - 6, h2 - 6); ctx.fillStyle = c; ctx.fillRect(bx + 3, by + h2 - 6, w2 - 6, 3);

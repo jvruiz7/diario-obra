@@ -37,6 +37,7 @@ import webbrowser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+sys.dont_write_bytecode = True      # não deixa __pycache__ no projeto do usuário
 import state_updater as office  # noqa: E402
 
 PROTOCOL = 1

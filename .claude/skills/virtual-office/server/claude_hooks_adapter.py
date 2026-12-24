@@ -30,6 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent.parent / "scripts"))
+sys.dont_write_bytecode = True      # não deixa __pycache__ no projeto do usuário
 import state_updater as office  # noqa: E402
 
 BINDINGS_FILE = ".office-bindings.json"
@@ -398,7 +399,7 @@ def main():
     parser.add_argument("--install", action="store_true", help="acrescenta os hooks, guardando cópia do arquivo")
     parser.add_argument("--uninstall", action="store_true", help="remove só os hooks do escritório")
     parser.add_argument("--project", default=os.environ.get("CLAUDE_PROJECT_DIR") or ".", help="pasta do projeto")
-    parser.add_argument("--settings", help="arquivo (padrão: .claude/settings.local.json do projeto, que não vai ao git)")
+    parser.add_argument("--settings", help="arquivo (padrão: .claude/settings.local.json do projeto)")
     args = parser.parse_args()
     if args.print_config:
         print(json.dumps(config(args.project), ensure_ascii=False, indent=2))

@@ -208,7 +208,8 @@ construtor livre, até rodar o próprio `start`.
 **Privacidade.** Saem daqui o nome da ferramenta, o nome do arquivo sem a pasta e a primeira palavra do comando.
 Conteúdo de arquivo, comando completo, texto do pedido e resultados não são enviados nem gravados.
 
-`--install` acrescenta os hooks a `.claude/settings.local.json` (que não vai ao git), preserva os que já existem e
+`--install` acrescenta os hooks a `.claude/settings.local.json` (configuração pessoal: confira se o projeto a ignora no
+git), preserva os que já existem e
 guarda uma cópia `.bak-office`. `--uninstall` tira só os do escritório. Com `OFFICE_DEBUG=1`, erros vão para stderr.
 
 ## 6. Como o painel escolhe a fonte
@@ -283,6 +284,11 @@ aparece na ficha.
 Caminhada em 4 quadros, nas quatro diagonais; respiração em repouso; dois quadros de digitação. A rota sai de um A*
 sobre os tiles, que respeita móveis e paredes baixas e só cruza salas pelos arcos. O balão de texto fica visível por
 alguns segundos e dá lugar ao ícone.
+
+**Nada treme.** Ícones, balões e o anel no chão ficam fixos em relação ao agente: usam o mesmo arredondamento de pixel
+do sprite e não têm balanço próprio. Quando dois balões se encontram, quem já estava falando guarda o lugar e o outro
+desliza até uma vaga. A respiração troca de quadro a cada 1,5 s. Ao mexer no desenho, mantenha isso: movimento só
+quando significa algo (andar, digitar, café soltando vapor).
 
 ## 9. Temas
 
