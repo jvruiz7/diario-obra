@@ -64,7 +64,8 @@ img{image-rendering:pixelated}
 #title{flex:1 1 200px;display:flex;align-items:center;gap:12px}
 #title h1{font:.6rem/1.5 var(--title);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:2px 2px 0 var(--slot)}
 :root[data-office=dark_studio] #title h1{font:650 1.2rem/1.2 var(--text);text-shadow:none}
-#mode{flex:none;font:.5rem/1 var(--title);padding:7px 8px 6px;background:var(--slot);color:var(--ground-ink);border-radius:calc(var(--round) / 2)}
+#size{background:var(--slot);color:var(--ground-ink)}
+:is(#mode,#size){flex:none;font:.5rem/1 var(--title);padding:7px 8px 6px;background:var(--slot);color:var(--ground-ink);border-radius:calc(var(--round) / 2)}
 #mode[data-m=live]{background:var(--done);color:#04210f}
 #mode[data-m=sim]{background:var(--thinking);color:#2c1b00}
 #mode[data-m=replay]{background:var(--handoff);color:#1d0a38}
@@ -199,7 +200,7 @@ th:first-child{background:var(--panel-2)}
 @keyframes pop{0%{transform:translateY(-12px);opacity:.2}60%{transform:translateY(3px)}100%{transform:none;opacity:1}}
 
 /* Dark Studio: títulos na fonte do sistema e respiro por dentro das janelas, que não têm moldura */
-:root[data-office=dark_studio] :is(#mode,.badge){font:650 .8rem/1 var(--text);padding:6px 9px;border-radius:calc(var(--round) / 2)}
+:root[data-office=dark_studio] :is(#mode,#size,.badge){font:650 .8rem/1 var(--text);padding:6px 9px;border-radius:calc(var(--round) / 2)}
 :root[data-office=dark_studio] :is(.pose h2,#call h2,#result header h2){font:650 1.15rem/1.3 var(--text)}
 :root[data-office=dark_studio] #agent{padding:14px 16px}
 :root[data-office=dark_studio] :is(#call,#result){padding:14px 16px}
@@ -212,7 +213,7 @@ th:first-child{background:var(--panel-2)}
   #top{padding:7px 10px 8px;gap:7px 10px}
   #title{flex:1 1 auto}#overall{flex:0 1 132px}
   #overall span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #title h1{font-size:.56rem}#title{gap:8px}#mode{font-size:.42rem}
+  #title h1{font-size:.56rem}#title{gap:8px}#mode{font-size:.42rem}#size{display:none}
   #top .tools{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
   #top .tools>*{flex:none}#sim{order:-4}#back{order:-3}#pause{order:-2}#theme{order:-1}
   .btn{padding:0 9px}
@@ -239,7 +240,7 @@ th:first-child{background:var(--panel-2)}
 <body>
 <div id="app" data-tab="feed">
   <header id="top">
-    <div id="title"><span id="mode" data-m="idle" role="status">Modo Demo / Offline</span><h1 id="pname">Escritório virtual</h1></div>
+    <div id="title"><span id="mode" data-m="idle" role="status">Modo Demo / Offline</span><span id="size" hidden></span><h1 id="pname">Escritório virtual</h1></div>
     <div id="overall"><span id="ptext">Nenhum projeto aberto</span><div class="meter"><i id="pbar"></i></div></div>
     <div class="tools" role="toolbar" aria-label="Controles do escritório">
       <button class="btn" id="pause" aria-label="Pausar animação" title="Pausar (espaço)"></button>
@@ -1308,9 +1309,9 @@ const hour = iso => new Date(iso).toLocaleTimeString("pt-BR", {hour: "2-digit", 
 
 /* ---- Simulação: um mini state_updater que emite os mesmos eventos ---- */
 class Sim {
-  constructor(name, request, type, label, team) {
+  constructor(name, request, type, label, team, size = "large") {
     this.seq = 0; this.base = {agents: [], tasks: []};
-    this.s = {project: {name, request, type, type_label: label, status: "planning", summary: "", deliverables: []}, meeting: {active: false, topic: "", attendees: []}, tasks: [],
+    this.s = {project: {name, request, type, type_label: label, size, size_label: {small: "Pequeno", medium: "Médio", large: "Grande"}[size], status: "planning", summary: "", deliverables: []}, meeting: {active: false, topic: "", attendees: []}, tasks: [],
       agents: ROSTER.map(a => ({...a, enabled: team.includes(a.id), location: "coffee", status: "idle", bubble: "", task: null, files: []}))};
   }
   a(id) { return this.s.agents.find(a => a.id === id); }
@@ -1336,7 +1337,7 @@ class Sim {
   open() { Object.assign(this.a("ceo"), {location: "desk_ceo", status: "thinking", bubble: "Projeto novo na mesa!"}); this.emit("project", "ceo", {text: "Pedido recebido: " + this.s.project.request}); }
   plan(list) {
     for (const [id, title, assignee, depends_on = []] of list) this.s.tasks.push({id, title, assignee, depends_on, reviewer: "qa", column: "todo", progress: 0, blocked: "", rework: 0, artifacts: [], reviews: [], audit: {}, handoffs: []});
-    Object.assign(this.a("ceo"), {location: "kanban", status: "working", bubble: "Distribuindo tarefas"}); this.emit("plan", "ceo", {text: `${list.length} tarefas novas no quadro`});
+    Object.assign(this.a("ceo"), {location: "kanban", status: "working", bubble: "Distribuindo tarefas"}); this.emit("plan", "ceo", {text: `${list.length} ${list.length > 1 ? "tarefas novas" : "tarefa nova"} no quadro`});
   }
   start(id, task, say) { const t = this.t(task); t.column = "doing"; t.progress = Math.max(5, t.progress); const a = this.a(id); Object.assign(a, {task, location: a.desk, status: "working", bubble: say}); this.emit("start", id, {task, text: "Começou: " + t.title}); if (this.a("ceo").location === "kanban") this.home("ceo"); }
   progress(id, pct, say, file) { const a = this.a(id); this.t(a.task).progress = pct; if (say) a.bubble = say; if (file) a.files = [...a.files, file]; this.emit("progress", id, {task: a.task, text: say || ""}); }
@@ -1359,7 +1360,7 @@ class Sim {
   unblock(id, say) { const a = this.a(id); this.t(a.task).blocked = ""; Object.assign(a, {status: "working", bubble: say}); this.emit("unblock", id, {task: a.task, text: say}); }
   meet(topic) { const all = this.s.agents.filter(a => a.enabled); for (const a of all) Object.assign(a, {location: "meeting", status: a.status === "done" ? "done" : "thinking", bubble: ""}); this.a("ceo").bubble = topic; this.s.meeting = {active: true, topic, attendees: all.map(a => a.id)}; this.emit("meeting", "ceo", {moves: Object.fromEntries(all.map(a => [a.id, "meeting"])), text: topic}); }
   adjourn() { const moves = {}; for (const a of this.s.agents.filter(a => a.enabled)) { Object.assign(a, a.task ? {location: a.desk, status: "working"} : a.id === "ceo" ? {location: a.desk, status: "thinking"} : {location: "coffee", status: "idle"}, {bubble: ""}); moves[a.id] = a.location; } this.s.meeting = {active: false, topic: "", attendees: []}; this.emit("meeting_end", null, {moves, text: "Alinhamento encerrado"}); }
-  finish(summary) { this.meet("Status final"); for (const a of this.s.agents.filter(a => a.enabled)) Object.assign(a, {status: "done", task: null}); Object.assign(this.s.project, {status: "done", summary, deliverables: this.s.tasks.flatMap(t => t.artifacts.map(x => ({path: x.path, label: x.label})))}); this.a("ceo").bubble = "Projeto entregue!"; this.emit("finish", "ceo", {text: summary}); }
+  finish(summary) { if (this.s.project.size === "small") this.a("ceo").location = "desk_ceo"; else this.meet("Status final"); for (const a of this.s.agents.filter(a => a.enabled)) Object.assign(a, {status: "done", task: null}); Object.assign(this.s.project, {status: "done", summary, deliverables: this.s.tasks.flatMap(t => t.artifacts.map(x => ({path: x.path, label: x.label})))}); this.a("ceo").bubble = "Projeto entregue!"; this.emit("finish", "ceo", {text: summary}); }
 }
 
 /* Cenários. Marcas, preços e números abaixo são inventados para o teste. */
@@ -1415,8 +1416,14 @@ const SCENARIOS = {
     o.audit("T9", {funnel_match: ["ok"]}, "Os 5 itens passaram", "Políticas: ok; Promessas: ok; UTMs: ok; Funil × landing: ok; Risco de rejeição: ok"); await k(400); o.approve("T9", "Cinco itens da auditoria aprovados; metas marcadas como estimativa."); await k(1400);
     o.finish("O App Rotina está pronto para lançar: escopo cortado a partir dos gaps dos concorrentes, landing e onboarding testados, 3 peças de copy e um plano de mídia de R$ 170 por dia já auditado. As metas de CPA são estimativas e precisam de validação nas primeiras 50 conversões.");
   }},
+  small: {label: "Pedido pequeno", async run(k) {
+    const o = new Sim("Corrigir o total do orçamento", "O total do orçamento não soma o frete. Corrige?", "technical", "Projeto técnico", ["ceo", "dev-1", "qa"], "small");
+    o.open(); await k(900); o.plan([["T1", "Somar o frete no total", "dev-1"]]); await k(700); o.start("dev-1", "T1", "Lendo a conta do total"); await k(2600); o.progress("dev-1", 70, "Frete entrando na soma", "orcamento/total.py"); await k(1800);
+    o.submit("dev-1", "Total corrigido", "orcamento/total.py"); await k(400); o.review("T1", "Refazendo 3 contas"); await k(2200); o.approve("T1", "Três orçamentos refeitos à mão: o total bate com frete e sem frete."); await k(900);
+    o.finish("O total do orçamento agora inclui o frete. Três orçamentos conferidos à mão.");
+  }},
   technical: {label: "Projeto técnico", async run(k) {
-    const o = new Sim("Portal de vistorias", "Criar um portal para registrar vistorias de obra com fotos e relatório.", "technical", "Projeto técnico", ["ceo", "architect", "researcher", "dev-1", "dev-2", "designer", "qa"]);
+    const o = new Sim("Portal de vistorias", "Criar um portal para registrar vistorias de obra com fotos e relatório.", "technical", "Projeto técnico", ["ceo", "architect", "researcher", "dev-1", "dev-2", "designer", "qa"], "medium");
     o.open(); await k(900); o.plan([["T1", "Levantar requisitos do relatório", "researcher"], ["T2", "Modelo de dados e rotas", "architect", ["T1"]], ["T3", "Telas de vistoria", "designer", ["T2"]], ["T4", "API de vistorias", "dev-1", ["T2"]], ["T5", "Relatório em PDF", "dev-2", ["T2"]]]); await k(1300);
     o.start("researcher", "T1", "Lendo os modelos atuais"); await k(3400); o.progress("researcher", 70, "12 campos obrigatórios", "docs/requisitos.md"); await k(1800); o.submit("researcher", "Requisitos levantados", "docs/requisitos.md"); await k(500); o.review("T1"); await k(2400); o.approve("T1", "Campos conferidos com 2 relatórios reais."); await k(600);
     o.give("handoff", "researcher", "architect", "T1", "Campos obrigatórios aqui", "Perfeito, obrigado"); o.home("researcher"); await k(500); o.start("architect", "T2", "Desenhando as tabelas"); await k(3600); o.submit("architect", "Plano técnico", "docs/arquitetura.md"); await k(400); o.review("T2"); await k(2200); o.approve("T2", "Toda exigência do T1 tem campo e rota."); await k(500);
@@ -1888,9 +1895,9 @@ const hud = {
   /* barra superior */
   top() {
     const {project: p, tasks} = director.view, all = [...tasks.values()], done = all.filter(t => t.column === "done").length;
-    $("pname").textContent = p ? p.name : "Escritório virtual";
+    $("pname").textContent = p ? p.name : "Escritório virtual"; $("size").hidden = !(p && p.size_label); $("size").textContent = p && p.size_label || ""; $("size").title = p && p.size_label ? `Tamanho do pedido: ${p.size_label.toLowerCase()}` : "";
     const pct = all.length ? Math.round(all.reduce((n, t) => n + (t.column === "done" ? 100 : t.column === "review" ? 85 : (t.progress || 0) * .8), 0) / all.length) : 0;
-    $("ptext").textContent = !p ? (mode === "live" ? "Sem projeto aberto" : "Nenhum projeto aberto") : p.status === "done" ? "Entregue" : all.length ? (innerWidth <= 900 ? `${done}/${all.length} · ${pct}%` : `${done} de ${all.length} tarefas · ${pct}%`) : p.type_label || "Planejando"; $("pbar").style.width = pct + "%";
+    $("ptext").textContent = !p ? (mode === "live" ? "Sem projeto aberto" : "Nenhum projeto aberto") : p.status === "done" ? "Entregue" : all.length ? (innerWidth <= 900 ? `${done}/${all.length} · ${pct}%` : `${done} de ${all.length} tarefa${all.length > 1 ? "s" : ""} · ${pct}%`) : p.type_label || "Planejando"; $("pbar").style.width = pct + "%";
   },
   link() {
     const m = $("mode"), names = {idle: "Modo Demo / Offline", live: live.link === "ws" ? "Ao vivo" : live.link === "cloud" ? "Ao vivo" : live.link === "file" ? "Ao vivo (arquivo)" : "Reconectando", sim: "Simulação", replay: "Replay"};
@@ -2015,7 +2022,7 @@ const hud = {
   /* fim do projeto */
   result() {
     const p = director.view.project; if (!p) return; const box = $("result"), ceo = byRole("ceo"), close = () => { box.hidden = true; $("world").focus({preventScroll: true}); };
-    box.replaceChildren(el("header", {}, el("img", {src: portrait(ceo, "done"), alt: "", width: 64, height: 64}), el("h2", {}, "Projeto entregue"), el("button", {class: "btn", "aria-label": "Fechar resultado", onclick: close}, icon("close"))),
+    box.replaceChildren(el("header", {}, el("img", {src: portrait(ceo, "done"), alt: "", width: 64, height: 64}), el("h2", {}, p.size === "small" ? "Pedido entregue" : "Projeto entregue"), el("button", {class: "btn", "aria-label": "Fechar resultado", onclick: close}, icon("close"))),
       el("div", {class: "wb"}, el("p", {}, p.summary || ""), (p.deliverables || []).length ? el("section", {}, el("h3", {}, "Entregáveis"), el("ul", {class: "files"}, ...p.deliverables.map(d => el("li", {}, typeof d === "string" ? d : d.path)))) : null, mode === "sim" ? el("p", {class: "muted"}, "Marcas, preços e números desta simulação são inventados.") : null),
       mode === "sim" ? el("div", {class: "tools"}, el("button", {class: "btn go", onclick: () => startSim()}, "Simular de novo")) : null);
     box.hidden = false; select(null);

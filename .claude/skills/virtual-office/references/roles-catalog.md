@@ -30,7 +30,8 @@ missão, o método, o que é "pronto" e onde o QA vai apertar.
 | `copy` | Theo | Copywriter de Conversão | Copy | Lápis na orelha; máquina de escrever e rascunhos | `#7465C9` |
 | `ads` | Malu | Gestora de Tráfego Pago & Performance | Tráfego Pago | Viseira verde; painéis de ROAS e funil | `#2FA866` |
 
-`ceo` e `qa` estão em todos os projetos. O restante depende da rota (`--type`) e de `--with`/`--without`.
+`ceo` e `qa` estão em todos os projetos. No tamanho grande, entra a equipe da rota (`--type`); no pequeno e no
+médio, só quem tem tarefa. `--with` e `--without` ajustam, e quem recebe uma tarefa depois entra sozinho.
 
 ---
 
@@ -271,6 +272,8 @@ office team enable dev-3
 office team list
 ```
 
+- Mais rápido: `office quick contratos "Revisar a multa" --specialist "Especialista em contratos"`, ou uma lista
+  `"team"` no plano, com `id`, `title` e, se quiser, `name`, `short`, `role`, `color` e `accessory`.
 - Mesas livres para novos agentes: `desk_flex_1` e `desk_flex_2`; depois, as dos devs que não estão em uso.
 - Acessórios: `none`, `tie`, `hardhat`, `glasses`, `headphones`, `beret`, `magnifier`, `fedora`, `phone`,
   `visor`, `pencil`, `cap`.

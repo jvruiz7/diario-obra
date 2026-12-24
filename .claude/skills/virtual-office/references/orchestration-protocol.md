@@ -22,15 +22,39 @@ Como o trabalho anda, do pedido à entrega. As regras marcadas com 🔒 são imp
 1. Leia o pedido e o que já existe no projeto. Se faltar algo que muda o plano, pergunte antes do `init`.
 2. Escolha a rota pelo resultado esperado, não pelas palavras usadas. "Quero vender mais meu curso" é
    `growth`; "quero criar um curso para vender" é `launch`.
-3. Escreva de 3 a 9 tarefas. Cada uma termina em algo que o QA consegue abrir.
+3. Escreva o plano com as tarefas que o pedido precisa. Cada uma termina em algo que o QA consegue abrir. A
+   quantidade define o tamanho: até 2, pequeno; de 3 a 5, médio; 6 ou mais, grande. `launch` é sempre grande.
 4. Marque dependências só onde uma entrega alimenta a outra. Dependência a mais deixa gente parada na copa.
 5. `office init ... --plan plano.json`. Depois do `init`, use `task add`, `task edit` e `task remove`
    (🔒 só em tarefas que ainda estão em A Fazer).
 
-Pedido pequeno (uma pergunta, um ajuste de uma linha) não precisa de escritório. Se o usuário chamou a skill
-mesmo assim, use uma ou duas tarefas e a equipe mínima: `--type technical --devs 1 --without designer,researcher`.
+O que muda com o tamanho:
+
+| | Pequeno | Médio | Grande |
+|---|---|---|---|
+| Equipe | Quem faz, QA e CEO | Quem tem tarefa, QA e CEO | A rota inteira |
+| 🔒 Papéis obrigatórios da rota | Não | Só valem para quem participa | Todos precisam de tarefa |
+| 🔒 Handoffs obrigatórios | Entre quem participa | Entre quem participa | Entre quem participa |
+| 🔒 Aprovação do QA com nota | Sim | Sim | Sim |
+| 🔒 Auditoria de mídia paga | Sim | Sim | Sim |
+| Comandos | `quick` e `done` | Ciclo por tarefa e `finish` | Ciclo por tarefa e `finish` |
+| Reunião final | Não | Sim | Sim |
+
+**O pedido cresceu.** Com `task add` ou `quick`, o tamanho sobe sozinho quando passa do limite; nunca desce
+sozinho. `office size pequeno|medio|grande` fixa o tamanho, e `office size auto` volta a medir pelas tarefas. Se
+passar a grande numa rota com papéis obrigatórios que não se aplicam, fixe em `medio`.
+
+**Chegou um pedido pequeno no meio de outro projeto.** Use `quick`: ele cria a tarefa no projeto aberto, com alguém
+livre, e o `done` a encerra sem mexer no resto. Se o pedido não tem relação com o projeto e ele vai demorar, use
+outra pasta (`--dir office-live-2`) para não misturar os resumos.
+
+**Sem plano no `init`.** `technical` abre médio, só com CEO e QA, e a equipe entra conforme as tarefas chegam. As
+outras rotas abrem grandes, com a equipe toda.
 
 ## 2. Rotas por tipo de projeto
+
+As exigências de papéis abaixo valem por inteiro no tamanho grande. No médio e no pequeno, valem para os papéis
+que têm tarefa: se a concorrência não está no plano, o arquiteto não espera por ela.
 
 ### `technical`: projeto técnico
 Pesquisa → arquitetura → construção (devs e designer em paralelo) → QA. Dispense a pesquisa quando os
@@ -177,8 +201,9 @@ precisa de validação e quanto custa validar ("50 conversões, cerca de R$ 600"
 
 ## 9. Encerramento
 
-O `finish` 🔒 confere: todas as tarefas aprovadas, papéis obrigatórios representados, handoffs feitos, entregáveis
-aprovados e sem alteração posterior. Então reúne a equipe e grava o resumo.
+O `finish` 🔒 confere: todas as tarefas aprovadas, papéis obrigatórios representados (no tamanho grande), handoffs feitos, entregáveis
+aprovados e sem alteração posterior. Então reúne a equipe e grava o resumo. No pedido
+pequeno, o `done` chama essa conferência e não há reunião.
 
 `--summary` é o texto que o usuário lê no painel: o que ficou pronto e o que depende dele, em até quatro frases.
 `--deliverable "caminho|rótulo"` limita a lista ao que interessa.
@@ -244,7 +269,10 @@ office finish --summary "Pronto para lançar. As metas de CPA são estimativas; 
 
 | Comando | Principais opções |
 |---|---|
-| `init` | `--project` `--request` `--type` `--plan` `--devs` `--with` `--without` `--theme` `--force` |
+| `quick AGENTE "título"` | `--request` `--detail` `--say` `--specialist "Cargo"` |
+| `done [TAREFA]` | `--notes` `--artifact` (repetível) `--no-artifact "motivo"` `--summary` `--say` |
+| `size pequeno\|medio\|grande\|auto` | — |
+| `init` | `--project` `--request` `--type` `--size` `--plan` `--devs` `--with` `--without` `--theme` `--force` |
 | `task add "título"` / `import` / `edit` / `remove` / `list` | `--to` `--depends T1,T2` `--detail` `--title` `--id` |
 | `start AGENTE TAREFA` | `--say` `--status` |
 | `progress AGENTE` | `--pct` `--say` `--file` (repetível) `--status` |

@@ -1,7 +1,7 @@
 # Schema do estado, dos eventos e do painel
 
 Leia para integrar outra ferramenta, mudar o painel ou entender por que algo aparece como aparece.
-Versão do schema: `1.2`. Protocolo WebSocket: `1`.
+Versão do schema: `1.3`. Protocolo WebSocket: `1`.
 
 **Sumário**
 1. [Visão geral](#1-visão-geral)
@@ -40,13 +40,14 @@ com `*` e, com a ponte ligada, `office-bridge.js` (porta e senha da sessão).
 
 ```json
 {
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "run_id": "20261224171730-a1b2c3",
   "seq": 71,
   "created_at": "2026-12-24T17:17:30.832Z",
   "updated_at": "2026-12-24T17:17:36.102Z",
   "project": {
     "name": "App Rotina", "request": "...", "type": "launch", "type_label": "Lançamento completo",
+    "size": "large", "size_label": "Grande", "size_auto": true,
     "status": "running", "summary": "", "deliverables": [{"path": "entregas/escopo.md", "label": "Escopo"}],
     "started_at": "...", "finished_at": null
   },
@@ -69,6 +70,8 @@ com `*` e, com a ponte ligada, `office-bridge.js` (porta e senha da sessão).
 | `seq` | Número do último evento; cresce de um em um |
 | `run_id` | Muda a cada `init`. O painel recomeça quando ele muda |
 | `project.type` | `technical` · `product` · `growth` · `launch` |
+| `project.size` · `size_label` | `small` Pequeno · `medium` Médio · `large` Grande. Ausente em estados 1.2: vale como `large` |
+| `project.size_auto` | `true`: sobe sozinho quando entram tarefas. `false`: fixado com `size` ou `--size` |
 | `project.status` | `planning` · `running` · `blocked` · `done` |
 | `ui.theme_mode` | `cozy` · `dark_studio` |
 | `ui.time_of_day` | `auto` · `morning` · `golden` · `night` (só afeta o Cozy) |
@@ -133,7 +136,7 @@ assim que o replay funciona. Ao final da fila, ele confere com o estado completo
 | `ad_audit` | QA | `target`, `checks` | Vai à sala de Tráfego Pago conferir os painéis |
 | `escalate` · `reopen` | CEO | | Terceira devolução; reabertura |
 | `block` · `unblock` | Agente | | Alerta vermelho e retorno |
-| `meeting` · `meeting_end` | CEO | `moves` | Todos à mesa redonda, e de volta |
+| `meeting` · `meeting_end` | CEO | `moves` | Todos à mesa redonda, e de volta. Pedido pequeno não tem |
 | `finish` | CEO | `files` | Confete e resumo |
 | `idle` | Agente | `quiet: true` | Volta à copa ou à mesa; não entra no diário |
 

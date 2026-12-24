@@ -1,6 +1,6 @@
 ---
 name: virtual-office
-description: Transforma o Claude em um escritório virtual com vários agentes (CEO, arquiteto, pesquisa, devs, designer, QA, concorrência, social media, copywriter e tráfego pago) que o usuário acompanha ao vivo como um jogo 2D isométrico no navegador, com Kanban, balões, diário e revisão de qualidade obrigatória. Use sempre que o usuário pedir escritório virtual, equipe ou time de agentes, multiagentes, "coloca a equipe para trabalhar", "quero ver os agentes trabalhando", painel ou jogo dos agentes, ou abrir o virtual-office. Use também quando ele quiser que um projeto grande seja conduzido por papéis (planejar, pesquisar, construir, revisar), incluindo lançamento de produto, análise de concorrentes com escopo de MVP, playbook de redes sociais, landing page com copy, plano de mídia paga com UTMs e testes A/B, mesmo sem citar o escritório. Não use para perguntas rápidas nem para edições de um arquivo só.
+description: Transforma o Claude em um escritório virtual com vários agentes (CEO, arquiteto, pesquisa, devs, designer, QA, concorrência, social media, copywriter, tráfego pago e especialistas criados na hora) que o usuário acompanha ao vivo como um jogo 2D isométrico no navegador, com Kanban, diário e revisão de qualidade obrigatória. Adapta equipe e etapas a pedidos pequenos, médios e grandes, de uma correção a um lançamento. Use sempre que o usuário pedir escritório virtual, time de agentes, multiagentes, "coloca a equipe para trabalhar", painel ou jogo dos agentes, e para qualquer novo pedido, mesmo pequeno, enquanto houver um escritório ativo na conversa. Use também, mesmo sem citarem o escritório, para projetos conduzidos por papéis: lançamento de produto, análise de concorrentes com escopo de MVP, playbook de redes sociais, landing page com copy, plano de mídia com UTMs e testes A/B. Não use para pergunta solta ou ajuste rápido se ninguém falou em escritório.
 ---
 
 # Grande Escritório Virtual
@@ -22,45 +22,96 @@ sem conferência, engana quem está olhando e tira o valor do QA.
 | `server/ws_bridge.py` | Ponte WebSocket e HTTP do painel | Ao abrir, se o usuário está nesta máquina |
 | `server/claude_hooks_adapter.py` | Liga os hooks do Claude Code ao painel | Só se o usuário pedir |
 | `templates/office-dashboard.html` | O jogo (o `init` copia para o projeto) | Não precisa ler: são 250 KB |
-| `references/orchestration-protocol.md` | Rotas por tipo de projeto, handoffs, auditoria, erros | Antes de montar o plano |
-| `references/roles-catalog.md` | Missão, método e critério de pronto de cada agente | Ao assumir um papel ou delegar a um subagente |
+| `references/orchestration-protocol.md` | Rotas, handoffs, auditoria, erros | Antes de montar um plano médio ou grande |
+| `references/roles-catalog.md` | Missão, método e critério de pronto de cada agente | Ao assumir um papel num projeto médio ou grande, ou delegar |
 | `references/visual-state-schema.md` | Schema do estado, eventos, WebSocket, mapa e temas | Ao mexer no painel ou integrar outra ferramenta |
 
 Nos exemplos, `office` é `python3 PASTA_DESTA_SKILL/scripts/state_updater.py`. Escreva o caminho
 completo em cada chamada (variáveis e funções do shell não sobrevivem entre comandos). No Windows,
 use `python`. Rode sempre da raiz do projeto: o estado fica em `office-live/`, que já nasce fora do git.
 
-## 1. Abrir o escritório
+## 1. Escolha o tamanho
+
+O tamanho decide quantas pessoas entram e quantas etapas existem. Equipe demais num ajuste gasta tempo e
+tokens do usuário sem melhorar o resultado; equipe de menos num lançamento deixa buraco. O QA existe em todos.
+
+| Tamanho | O pedido é assim | Equipe | Caminho |
+|---|---|---|---|
+| Só pergunta | Cabe numa resposta; nada é criado nem alterado | — | Responda direto, sem registrar |
+| **Pequeno** (1 ou 2 tarefas) | Uma entrega, uma especialidade: corrigir, revisar, escrever, montar uma planilha | Quem faz, QA e CEO | `quick` → trabalho → conferência → `done` |
+| **Médio** (3 a 5) | Entregas que se ligam, ou mais de uma especialidade | Só quem tem tarefa, QA e CEO | Plano → ciclo por tarefa → `finish` |
+| **Grande** (6 ou mais, ou lançamento) | Várias frentes, do mercado ao anúncio | A rota inteira | O mesmo, com os papéis obrigatórios da rota |
+
+O script mede o tamanho pelo plano. Na dúvida entre dois, comece pelo menor: quando entram mais tarefas, o
+escritório cresce sozinho, e quem recebe tarefa entra na equipe. Se o usuário disser o tamanho que quer
+("faz rápido", "quero a equipe toda"), fixe com `--size pequeno|medio|grande` no `init` ou `office size medio`.
+
+**Quem pega o quê**
+
+| Pedido | Agente |
+|---|---|
+| Corrigir, automatizar, montar planilha ou programa | `dev-1` a `dev-4` |
+| Tela, arte, layout, apresentação | `designer` |
+| Levantar dados, conferir norma, resumir, comparar | `researcher` |
+| Estruturar, definir regras, cronograma, escopo | `architect` |
+| Texto de venda, e-mail, página | `copy` |
+| Concorrentes · redes sociais · anúncios | `intel` · `social` · `ads` |
+| Outra especialidade (contrato, orçamento de obra, laudo, SEO) | Crie: `--specialist "Cargo"` no `quick`, ou `"team"` no plano |
+
+### Pedido pequeno: dois comandos
+
+```bash
+office quick dev-1 "Somar o frete no total" --request "O total não soma o frete, corrige?" --say "Lendo a conta"
+#   ...faça o trabalho e confira como QA: rode, abra, refaça a conta...
+office done --artifact orcamento/total.py --notes "Refiz 3 orçamentos à mão; o total bate" \
+  --summary "O total agora soma o frete."
+```
+
+- `done` registra entrega, revisão e aprovação de uma vez e encerra o pedido. Rode só **depois** de conferir
+  de verdade; se a conferência achou problema, corrija antes. É atalho de registro, não de qualidade.
+- Sem arquivo no fim? `--no-artifact "Respondido no chat"`.
+- **Já há um projeto aberto?** O `quick` encaixa o pedido nele, e o `done` fecha só aquela tarefa. Se o agente
+  estiver ocupado, a mensagem diz quem está livre.
+- Anúncio pago não usa `done`: passa pela auditoria, mesmo sendo pequeno.
+- Não precisa ler as referências nem montar plano. Pule para o item 7 e responda em poucas linhas.
+
+### Médio e grande: rota e plano
 
 **Escolha a rota** pelo que o usuário quer receber no fim:
 
-| `--type` | Quando | Equipe inicial, além de CEO e QA |
+| `--type` | Quando | Equipe da rota no tamanho grande, além de CEO e QA |
 |---|---|---|
-| `technical` | Construir, corrigir, automatizar, documentar | arquiteto, pesquisa, designer, 2 devs |
+| `technical` | Construir, corrigir, automatizar, documentar, planejar | arquiteto, pesquisa, designer, 2 devs |
 | `product` | Definir ou construir um produto que disputa mercado | os de cima + concorrência, copy |
 | `growth` | Trazer público para algo que já existe | designer, social, copy, tráfego pago, 1 dev |
-| `launch` | Produto novo, do mercado ao anúncio | todos |
+| `launch` | Produto novo, do mercado ao anúncio (sempre grande) | todos |
 
-Ajuste com `--devs N`, `--with ID` e `--without ID`. CEO e QA não saem, nem os papéis obrigatórios da
-rota: sem eles a promessa de qualidade não se sustenta.
+Ajuste com `--devs N`, `--with ID` e `--without ID`. CEO e QA não saem. No tamanho grande, os papéis
+obrigatórios da rota também não.
 
 **Monte o plano** com tarefas que terminam num entregável conferível, cada uma com um responsável e
-suas dependências. De 3 a 9 tarefas costuma bastar; se uma não cabe num título curto, divida.
+suas dependências. Se uma não cabe num título curto, divida; se duas saem no mesmo arquivo, junte.
 
 ```bash
 cat > plano.json <<'J'
-{"tasks": [
+{"team": [{"id": "contratos", "title": "Especialista em contratos", "accessory": "glasses"}],
+ "tasks": [
   {"id": "T1", "title": "Levantar requisitos do relatório", "assignee": "researcher",
    "detail": "Campos obrigatórios, com a fonte de cada um"},
-  {"id": "T2", "title": "Modelo de dados e rotas", "assignee": "architect", "depends_on": ["T1"]},
-  {"id": "T3", "title": "API de vistorias", "assignee": "dev-1", "depends_on": ["T2"]}
+  {"id": "T2", "title": "Cláusulas de aceite da vistoria", "assignee": "contratos", "depends_on": ["T1"]},
+  {"id": "T3", "title": "API de vistorias", "assignee": "dev-1", "depends_on": ["T1"]}
 ]}
 J
 office init --project "Portal de vistorias" --request "O pedido do usuário, com as palavras dele" \
   --type technical --plan plano.json
 ```
 
-**Ponha no ar e avise o usuário** antes de começar o trabalho, para ele ver desde o início:
+`"team"` só é necessário para especialistas que o elenco não tem.
+
+### Mostre ao usuário
+
+Ponha o painel no ar antes de começar o trabalho, para ele ver desde o início. Num pedido pequeno com o painel
+já no ar, basta atualizar no começo e no fim:
 
 | Onde o usuário está | O que fazer |
 |---|---|
@@ -70,7 +121,7 @@ office init --project "Portal de vistorias" --request "O pedido do usuário, com
 
 Diga em uma ou duas frases como abrir e que clicar num agente mostra o que ele está fazendo.
 
-## 2. O ciclo de cada tarefa
+## 2. O ciclo de cada tarefa (médio e grande)
 
 ```bash
 office start dev-1 T3 --say "Rascunhando as rotas"     # antes de abrir o primeiro arquivo
@@ -118,8 +169,8 @@ Se o papel de origem produziu algo e o de destino está na equipe, a passagem pr
 | Social → copy e designer | Ganchos e formatos | `office trend-sync social copy,designer --task T3 --say "Prova nos 2 s iniciais"` |
 | Tráfego pago → QA | Plano, UTMs e criativos | o próprio `submit`, seguido de `office audit` |
 
-Em `product` e `launch`, o arquiteto só começa depois que o dossiê de concorrência foi aprovado e
-entregue a ele. Mídia paga só é aprovada com os cinco itens da auditoria preenchidos (políticas,
+Em `product` e `launch`, se a concorrência participa, o arquiteto só começa depois que o dossiê foi aprovado
+e entregue a ele. Mídia paga só é aprovada com os cinco itens da auditoria preenchidos (políticas,
 promessas, UTMs, funil × landing e risco de rejeição). O passo a passo está no protocolo.
 
 ## 5. Diga de onde vem cada número
@@ -158,7 +209,8 @@ office finish --summary "Portal pronto: 12 campos, fotos e PDF. Falta decidir a 
 office export --out replay-portal.html    # opcional: o projeto inteiro num HTML que se reproduz sozinho
 ```
 
-`finish` confere tudo, leva a equipe à sala de reuniões e abre o resumo no painel. Sem
+`finish` confere tudo, leva a equipe à sala de reuniões e abre o resumo no painel. No pedido pequeno, o `done`
+já fez isso, sem reunião. Sem
 `--deliverable`, lista tudo que foi aprovado. Depois, responda ao usuário como CEO:
 
 1. **Resultado** em uma ou duas frases, respondendo ao pedido.
@@ -166,6 +218,8 @@ office export --out replay-portal.html    # opcional: o projeto inteiro num HTML
 3. **O que foi conferido**, e o que não deu para conferir.
 4. **Estimativas e hipóteses** que ele precisa validar, se houver.
 5. **Decisões ou próximos passos** que dependem dele.
+
+A resposta também tem tamanho: num pedido pequeno, os itens 1 a 3 cabem em duas ou três linhas.
 
 Encerre a ponte se você a iniciou e o usuário não quiser continuar olhando.
 
@@ -188,6 +242,7 @@ Encerre a ponte se você a iniciou e o usuário não quiser continuar olhando.
 | Sintoma | Causa e saída |
 |---|---|
 | `RECUSADO: Já existe um projeto aberto` | Continue nele (`office status`), encerre, ou use outra pasta com `--dir`. `--force` arquiva o atual: pergunte antes |
+| `RECUSADO: ... exige ao menos uma tarefa de` | A rota grande promete esse papel. Crie a tarefa ou, se ele não se aplica, `office size medio` |
 | A porta 8765 está ocupada | `ws_bridge.py --port 8766`; o endereço muda junto |
 | O painel não atualiza por `file://` | Abra o HTML de dentro de `office-live/`, não o de `templates/` |
 | "O escritório está ocupado" | Outro comando está gravando; repita |

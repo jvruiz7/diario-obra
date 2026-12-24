@@ -20,12 +20,18 @@ Uso rápido:
     python3 state_updater.py approve T1 --notes "Abri em 360px e 1440px, sem quebra"
     python3 state_updater.py finish --summary "Checkout pronto"
 
+Pedido pequeno, em dois comandos:
+    python3 state_updater.py quick dev-1 "Corrigir o frete" --say "Lendo o cálculo"
+    python3 state_updater.py done --artifact frete.py --notes "Rodei 3 CEPs; total confere"
+
 Ajuda completa: `state_updater.py --help` e `state_updater.py COMANDO --help`.
 """
 import argparse
+import contextlib
 import copy
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
@@ -36,7 +42,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.3"
 STATE_FILE = "office-state.json"
 MIRROR_FILE = "office-state.js"
 EVENTS_FILE = "office-events.jsonl"
@@ -117,6 +123,20 @@ PROJECT_TYPES = {
                    team=("architect", "researcher", "designer", "intel", "social", "copy", "ads"), devs=2,
                    required=("intel", "architect", "social", "copy", "ads")),
 }
+# ---------------------------------------------------------------- tamanho do pedido
+
+# O tamanho decide a equipe e as etapas; o QA existe em todos.
+#   small   só quem faz, QA e CEO; `quick` abre e `done` confere, aprova e encerra
+#   medium  só os papéis que têm tarefa; as regras da rota valem para quem participa
+#   large   a rota inteira, com os papéis obrigatórios
+SIZES = {
+    "small": dict(label="Pequeno", most=2),
+    "medium": dict(label="Médio", most=5),
+    "large": dict(label="Grande", most=None),
+}
+SIZE_NAMES = {"small": "small", "pequeno": "small", "medium": "medium", "medio": "medium", "médio": "medium",
+              "large": "large", "grande": "large", "auto": "auto"}
+
 # Se o papel de origem produziu algo e o destino está ativo, o handoff é obrigatório.
 MANDATORY_HANDOFFS = (("intel", "architect"), ("intel", "copy"),
                       ("social", "copy"), ("social", "designer"), ("ads", "qa"))
@@ -426,6 +446,11 @@ def session(directory, write=True):
             office.save()
 
 
+def within(args):
+    """O escritório que um comando composto já abriu, ou um novo."""
+    return contextlib.nullcontext(args.office) if getattr(args, "office", None) else session(args.dir)
+
+
 def say_ok(office, text, hint=None):
     print("#%d %s" % (office.state["seq"], text))
     if hint:
@@ -440,25 +465,119 @@ def new_agent(base, enabled):
     return agent
 
 
+def size_name(text):
+    size = SIZE_NAMES.get(str(text).strip().lower())
+    if not size:
+        raise OfficeError("Tamanho inválido: %s. Use pequeno, medio, grande ou auto." % text)
+    return size
+
+
+def size_for(count, kind):
+    """O tamanho que o plano pede. Lançamento completo é grande por definição."""
+    if kind == "launch":
+        return "large"
+    if not count:                      # sem plano ainda: vale o que a rota promete
+        return "large" if PROJECT_TYPES[kind]["required"] else "medium"
+    return next((name for name, size in SIZES.items() if size["most"] and count <= size["most"]), "large")
+
+
+def project_size(office):
+    return office.state["project"].get("size") or "large"      # estado anterior à versão 1.3
+
+
+def required_roles(office):
+    """Papéis que a rota exige. Fora do tamanho grande, só os que já têm tarefa."""
+    wanted = PROJECT_TYPES[office.state["project"]["type"]]["required"]
+    if project_size(office) == "large":
+        return wanted
+    present = {office.agent(t["assignee"], enabled=False)["role"] for t in office.state["tasks"]}
+    return tuple(role for role in wanted if role in present)
+
+
+def set_size(office, size, text):
+    office.state["project"].update(size=size, size_label=SIZES[size]["label"])
+    office.emit("team", None, text=text)
+
+
+def grow(office):
+    """O pedido cresceu no meio do caminho? O escritório cresce junto, salvo se o tamanho foi fixado."""
+    project = office.state["project"]
+    if not project.get("size_auto"):
+        return
+    size, order = size_for(len(office.state["tasks"]), project["type"]), list(SIZES)
+    if order.index(size) > order.index(project_size(office)):
+        set_size(office, size, "O pedido cresceu: agora é %s" % SIZES[size]["label"].lower())
+        missing = [r for r in required_roles(office)
+                   if not any(office.agent(t["assignee"], enabled=False)["role"] == r for t in office.state["tasks"])]
+        print("O pedido cresceu: tamanho %s.%s" % (SIZES[size]["label"].lower(), " A rota %s passa a exigir tarefa de %s "
+              "(ou fixe com `size medio`)." % (project["type"], ", ".join(missing)) if missing else ""))
+
+
+def cmd_size(args):
+    with session(args.dir) as office:
+        size, project = size_name(args.size), office.state["project"]
+        project["size_auto"] = size == "auto"
+        if size == "auto":
+            size = size_for(len(office.state["tasks"]), project["type"])
+        set_size(office, size, "Tamanho do pedido: %s" % SIZES[size]["label"].lower())
+        for role in required_roles(office):
+            if not office.by_role(role):
+                join(office, next(a for a in office.state["agents"] if a["role"] == role))
+        say_ok(office, "tamanho %s" % SIZES[size]["label"].lower())
+
+
+def join(office, agent):
+    """Quem recebe tarefa entra na equipe. Devolve True se a pessoa estava fora."""
+    if agent["enabled"]:
+        return False
+    if any(a["enabled"] and a["desk"] == agent["desk"] and a["id"] != agent["id"] for a in office.state["agents"]):
+        raise OfficeError("A mesa %s está ocupada." % agent["desk"])
+    agent["enabled"] = True
+    office.release(agent)
+    office.emit("team", None, text="%s entrou no time" % agent["name"])
+    print("%s entrou na equipe" % agent["id"])
+    return True
+
+
+def read_plan(source):
+    plan = json.loads(Path(source).read_text(encoding="utf-8"))
+    plan = plan if isinstance(plan, dict) else {"tasks": plan}
+    if not isinstance(plan.get("tasks"), list):
+        raise OfficeError("O plano precisa de uma lista \"tasks\".")
+    return plan
+
+
 def cmd_init(args):
+    open_office(args, read_plan(args.plan) if args.plan else {"tasks": []})
+
+
+def open_office(args, plan):
     office = Office(args.dir)
     kind = PROJECT_TYPES[args.type]
+    size = size_name(args.size)
+    auto = size == "auto"
+    if auto:
+        size = size_for(len(plan["tasks"]), args.type)
+    guests, assigned = plan.get("team") or [], {t.get("assignee") or t.get("to") for t in plan["tasks"]}
     without = {x.strip() for x in (args.without or "").split(",") if x.strip()}
     extra = {x.strip() for x in (args.with_ or "").split(",") if x.strip()}
     known = {a["id"] for a in ROSTER}
+    for ident in sorted(x for x in without & assigned if x):
+        raise OfficeError("%s tem tarefa no plano: tire de --without ou passe a tarefa a outro." % ident)
     for ident in without | extra:
         if ident not in known:
             raise OfficeError("Agente desconhecido: %s. Elenco: %s." % (ident, ", ".join(sorted(known))))
     for ident in without:
         if ident in CORE:
             raise OfficeError("%s não pode sair: todo projeto passa pelo QA e volta ao CEO." % ident)
-        if ident in kind["required"]:
-            raise OfficeError("%s é obrigatório em projeto do tipo %s. Escolha outro --type se ele não se aplica."
-                              % (ident, args.type))
-    devs = kind["devs"] if args.devs is None else args.devs
+        if size == "large" and ident in kind["required"]:
+            raise OfficeError("%s é obrigatório em projeto grande do tipo %s. Escolha outro --type ou --size se ele "
+                              "não se aplica." % (ident, args.type))
+    whole = size == "large"
+    devs = (kind["devs"] if whole else 0) if args.devs is None else args.devs
     if not 0 <= devs <= 4:
         raise OfficeError("--devs aceita de 0 a 4.")
-    active = (set(CORE) | set(kind["team"]) | set(DEV_IDS[:devs]) | extra) - without
+    active = (set(CORE) | set(kind["team"] if whole else ()) | set(DEV_IDS[:devs]) | extra | assigned) - without
 
     with office.lock():
         if office.state_path.exists():
@@ -480,7 +599,8 @@ def cmd_init(args):
             "run_id": "%s-%s" % (time.strftime("%Y%m%d%H%M%S"), os.urandom(3).hex()),
             "seq": 0, "created_at": stamp, "updated_at": stamp,
             "project": {"name": clip(args.project, 80), "request": clip(args.request, 600), "type": args.type,
-                        "type_label": kind["label"], "status": "planning", "summary": "", "deliverables": [],
+                        "type_label": kind["label"], "size": size, "size_label": SIZES[size]["label"],
+                        "size_auto": auto, "status": "planning", "summary": "", "deliverables": [],
                         "started_at": stamp, "finished_at": None},
             "ui": dict(DEFAULT_UI, theme_mode=args.theme or "cozy", updated_at=stamp if args.theme else None),
             "meeting": {"active": False, "topic": "", "attendees": []},
@@ -491,10 +611,10 @@ def cmd_init(args):
         ceo = office.agent("ceo")
         ceo.update(location="desk_ceo", status="thinking", bubble="Projeto novo na mesa!")
         office.emit("project", "ceo", text="Pedido recebido: " + clip(args.request, 200))
-        if args.plan:
-            plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
-            items = plan["tasks"] if isinstance(plan, dict) else plan
-            add_tasks(office, items)
+        for guest in guests:
+            hire(office, **guest)
+        if plan["tasks"]:
+            add_tasks(office, plan["tasks"])
         office.save()
         if not TEMPLATE.exists():
             raise OfficeError("Não achei o painel em %s." % TEMPLATE)
@@ -503,12 +623,13 @@ def cmd_init(args):
         ignore = office.dir / ".gitignore"
         if not ignore.exists():
             ignore.write_text("*\n", encoding="utf-8")
-    print("Escritório aberto: %s (%s)" % (office.state["project"]["name"], kind["label"]))
+    print("Escritório aberto: %s (%s, tamanho %s)" % (office.state["project"]["name"], kind["label"],
+                                                       SIZES[size]["label"].lower()))
     print("Equipe: " + ", ".join(a["id"] for a in office.state["agents"] if a["enabled"]))
     print("Painel: %s" % (office.dir / DASHBOARD_FILE).as_uri())
     print("Tempo real: python3 \"%s\" --dir \"%s\" (WebSocket em ws://localhost:8765)"
           % (Path(__file__).resolve().parent.parent / "server" / "ws_bridge.py", office.dir))
-    if not args.plan:
+    if not plan["tasks"]:
         print("   próximo: `task add \"título\" --to AGENTE` para cada tarefa")
 
 
@@ -527,7 +648,8 @@ def add_tasks(office, items):
         title = clip(item.get("title"), 90)
         if not title:
             raise OfficeError("Toda tarefa precisa de um título.")
-        assignee = office.agent(item.get("assignee") or item.get("to") or "")
+        assignee = office.agent(item.get("assignee") or item.get("to") or "", enabled=False)
+        join(office, assignee)
         reviewer = "ceo" if assignee["role"] == "qa" else "qa"
         task = {"id": ident, "title": title, "detail": clip(item.get("detail"), 600), "column": "todo",
                 "assignee": assignee["id"], "reviewer": reviewer,
@@ -547,6 +669,7 @@ def add_tasks(office, items):
         ceo.update(location="kanban", status="working", bubble="Distribuindo tarefas")
     office.emit("plan", "ceo", tasks=created,
                 text="%d %s no quadro" % (len(created), "tarefa nova" if len(created) == 1 else "tarefas novas"))
+    grow(office)
     return created
 
 
@@ -580,8 +703,10 @@ def cmd_task(args):
                 office.state["project"].update(status="running", finished_at=None)
             say_ok(office, "%s criada para %s" % (created[0], args.to))
         elif args.action == "import":
-            plan = json.loads(Path(args.value).read_text(encoding="utf-8"))
-            created = add_tasks(office, plan["tasks"] if isinstance(plan, dict) else plan)
+            plan = read_plan(args.value)
+            for guest in plan.get("team") or []:
+                hire(office, **guest)
+            created = add_tasks(office, plan["tasks"])
             say_ok(office, "%d tarefas criadas: %s" % (len(created), ", ".join(created)))
         elif args.action == "edit":
             task = office.task(args.value)
@@ -598,7 +723,8 @@ def cmd_task(args):
                 if task["column"] not in ("todo",):
                     raise OfficeError("%s já começou. Use `handoff ... --reassign` para trocar o responsável."
                                       % task["id"])
-                new = office.agent(args.to)
+                new = office.agent(args.to, enabled=False)
+                join(office, new)
                 task["assignee"] = new["id"]
                 task["reviewer"] = "ceo" if new["role"] == "qa" else "qa"
             office.emit("task", None, task=task["id"], text="Tarefa ajustada: " + task["title"])
@@ -619,7 +745,7 @@ def cmd_task(args):
 
 
 def cmd_start(args):
-    with session(args.dir) as office:
+    with within(args) as office:
         agent, task = office.agent(args.agent), office.task(args.task)
         if task["column"] in ("review", "done"):
             raise OfficeError("%s está em %s. %s" % (
@@ -663,7 +789,7 @@ def settle_ceo(office, except_id=None):
 def gate_architecture(office, agent):
     """Projeto de produto: a leitura de mercado vem antes de fechar o escopo."""
     project = office.state["project"]
-    if agent["role"] != "architect" or "intel" not in PROJECT_TYPES[project["type"]]["required"]:
+    if agent["role"] != "architect" or "intel" not in required_roles(office):
         return
     ready = [t for t in office.state["tasks"] if t["column"] == "done"
              and office.agent(t["assignee"], enabled=False)["role"] == "intel"
@@ -913,7 +1039,7 @@ def cmd_trend_sync(args):
 # ---------------------------------------------------------------- revisão
 
 def cmd_submit(args):
-    with session(args.dir) as office:
+    with within(args) as office:
         agent, task = office.agent(args.agent), office.task(args.task)
         if task["assignee"] != agent["id"]:
             raise OfficeError("%s é de %s." % (task["id"], task["assignee"]))
@@ -933,7 +1059,7 @@ def cmd_submit(args):
         first = not any(t["id"] != task["id"] and t["column"] in ("review", "done")
                         and t["assignee"] == agent["id"] for t in office.state["tasks"])
         lacking = [k for k in required if not any(a["kind"] == k for a in task["artifacts"])]
-        if lacking and first and agent["role"] in PROJECT_TYPES[office.state["project"]["type"]]["required"]:
+        if lacking and first and agent["role"] in required_roles(office):
             raise OfficeError("A primeira entrega de %s precisa de %s. Anexe com `artifact %s %s ARQUIVO "
                               "--kind %s --data DADOS.json`." % (agent["id"], " e ".join(lacking), agent["id"],
                                                                  task["id"], lacking[0]))
@@ -968,7 +1094,7 @@ def reviewing(office, ident):
 
 
 def cmd_review(args):
-    with session(args.dir) as office:
+    with within(args) as office:
         task = office.task(args.task)
         if task["column"] != "review":
             raise OfficeError("%s está em %s. Primeiro `submit`." % (task["id"], COLUMN_LABELS[task["column"]]))
@@ -1018,7 +1144,7 @@ def cmd_audit(args):
 
 
 def cmd_approve(args):
-    with session(args.dir) as office:
+    with within(args) as office:
         task, reviewer = reviewing(office, args.task)
         if len(args.notes.strip()) < 12:
             raise OfficeError("Diga em --notes o que foi conferido (comando rodado, tela aberta, norma lida).")
@@ -1190,17 +1316,17 @@ def missing_handoffs(office):
 
 
 def cmd_finish(args):
-    with session(args.dir) as office:
+    with within(args) as office:
         tasks = office.state["tasks"]
         if not tasks:
             raise OfficeError("Não há tarefas: nada a encerrar.")
         pending = ["%s (%s)" % (t["id"], COLUMN_LABELS[t["column"]]) for t in tasks if t["column"] != "done"]
         if pending:
             raise OfficeError("Ainda há tarefas abertas: %s." % ", ".join(pending))
-        kind = PROJECT_TYPES[office.state["project"]["type"]]
-        for role in kind["required"]:
+        for role in required_roles(office):
             if not any(office.agent(t["assignee"], enabled=False)["role"] == role for t in tasks):
-                raise OfficeError("Projeto do tipo %s exige ao menos uma tarefa de %s."
+                raise OfficeError("Projeto grande do tipo %s exige ao menos uma tarefa de %s. Se ele não se aplica, "
+                                  "ajuste com `size medio`."
                                   % (office.state["project"]["type"], role))
         gaps = missing_handoffs(office)
         if gaps:
@@ -1231,22 +1357,138 @@ def cmd_finish(args):
                                       % (rel, stamp["task"]))
             result.append({"path": rel, "label": clip(label or Path(rel).name, 80)})
         people = [a for a in office.state["agents"] if a["enabled"]]
-        office.state["meeting"].update(active=True, topic="Status final", attendees=[a["id"] for a in people])
-        for person in people:
-            person.update(location="meeting", status="done", bubble="", task=None, files=[])
-        office.agent("ceo")["bubble"] = "Status final: tudo aprovado"
-        office.emit("meeting", "ceo", moves={a["id"]: "meeting" for a in people}, text="Status final")
+        if project_size(office) == "small":        # pedido pequeno não convoca reunião
+            for person in people:
+                person.update(status="done", bubble="", task=None, files=[])
+            office.agent("ceo")["location"] = "desk_ceo"
+        else:
+            office.state["meeting"].update(active=True, topic="Status final", attendees=[a["id"] for a in people])
+            for person in people:
+                person.update(location="meeting", status="done", bubble="", task=None, files=[])
+            office.agent("ceo")["bubble"] = "Status final: tudo aprovado"
+            office.emit("meeting", "ceo", moves={a["id"]: "meeting" for a in people}, text="Status final")
         office.state["project"].update(status="done", summary=clip(args.summary, 1500), deliverables=result,
                                        finished_at=now())
         office.agent("ceo")["bubble"] = "Projeto entregue!"
         office.emit("finish", "ceo", text=clip(args.summary, 600), files=[r["path"] for r in result])
-        say_ok(office, "projeto concluído com %d %s" % (len(result), "entregável" if len(result) == 1
-                                                         else "entregáveis"))
+        say_ok(office, "projeto concluído" + (" com %d %s" % (len(result), "entregável" if len(result) == 1
+                                                               else "entregáveis") if result else ""))
         for item in result:
             print("   - %s: %s" % (item["label"], item["path"]))
 
 
+# ---------------------------------------------------------------- pedido pequeno em dois comandos
+
+def begin(args, office, ident):
+    args.office, args.task, args.status = office, ident, "working"
+    with contextlib.redirect_stdout(io.StringIO()):
+        cmd_start(args)
+
+
+def cmd_quick(args):
+    """Abre (se preciso), cria a tarefa e começa. Com um projeto em andamento, a tarefa entra nele."""
+    office, running = Office(args.dir), None
+    if office.state_path.exists():
+        office.load()
+        running = office.state if office.state["project"]["status"] != "done" else None
+    cast = indexed(running["agents"] if running else ROSTER)
+    if args.specialist and args.agent not in cast:
+        team = [{"id": args.agent, "title": args.specialist, "accessory": "glasses"}]
+    elif args.agent in cast:
+        team = []
+    else:
+        raise OfficeError("Agente desconhecido: %s. Elenco: %s. Para criar um, use --specialist \"Cargo\"."
+                          % (args.agent, ", ".join(cast)))
+    task = {"title": args.title, "assignee": args.agent, "detail": args.detail}
+    if not clip(args.title, 90):
+        raise OfficeError("Diga em poucas palavras o que vai ser feito.")
+    if running:
+        busy = cast.get(args.agent, {}).get("task")
+        if busy:
+            raise OfficeError("%s está em %s. Livres agora: %s." % (args.agent, busy, ", ".join(
+                a["id"] for a in running["agents"] if a["enabled"] and not a["task"] and a["id"] not in CORE) or "ninguém"))
+        with session(args.dir) as office:
+            for guest in team:
+                hire(office, **guest)
+            ident = add_tasks(office, [task])[0]
+            if args.request:
+                office.emit("task", None, task=ident, text="Pedido no meio do projeto: " + clip(args.request, 200))
+            begin(args, office, ident)
+    else:
+        args.project, args.request, args.type, args.size = args.title, args.request or args.title, "technical", "auto"
+        args.devs = args.with_ = args.without = args.theme = None
+        args.force, ident = False, "T1"
+        open_office(args, {"team": team, "tasks": [task]})
+        with session(args.dir) as office:
+            begin(args, office, ident)
+    print("%s em %s. Faça, confira e rode: done %s --artifact ARQUIVO --notes \"o que foi conferido\""
+          % (args.agent, ident, ident))
+
+
+def cmd_done(args):
+    """Entrega, revisão e aprovação de uma tarefa já conferida. No pedido pequeno, também encerra."""
+    if len(args.notes.strip()) < 12:
+        raise OfficeError("Diga em --notes o que foi conferido (comando rodado, tela aberta, norma lida).")
+    office = Office(args.dir)
+    office.load()
+    if not args.task:
+        going = [t["id"] for t in office.state["tasks"] if t["column"] in ("doing", "review")]
+        if len(going) != 1:
+            raise OfficeError("Diga qual tarefa: %s." % (", ".join(going) or "nenhuma está em andamento"))
+        args.task = going[0]
+    task = office.task(args.task)
+    if is_paid_media(office, task):
+        raise OfficeError("Mídia paga passa pela auditoria: use submit, review, audit e approve.")
+    if task["column"] not in ("doing", "review"):
+        raise OfficeError("%s está em %s." % (task["id"], COLUMN_LABELS[task["column"]]))
+    reviewer = office.agent(task["reviewer"])
+    if reviewer["task"] and reviewer["task"] != task["id"]:
+        raise OfficeError("%s ainda está revisando %s." % (reviewer["id"], reviewer["task"]))
+    args.agent, summary, say = task["assignee"], args.summary, args.say
+    # Tudo numa gravação só: se um passo for recusado, nada muda.
+    with session(args.dir) as office, contextlib.redirect_stdout(io.StringIO()):
+        args.office = office
+        if task["column"] == "doing":
+            cmd_submit(args)
+        args.say = None
+        if reviewer["task"] != task["id"]:
+            cmd_review(args)
+        cmd_approve(args)
+        left = [t["id"] for t in office.state["tasks"] if t["column"] != "done"]
+        close = project_size(office) == "small" and not left and not missing_handoffs(office)
+        if close:
+            args.summary, args.deliverable = summary or "Pronto: %s." % task["title"], None
+            cmd_finish(args)
+        text = "%s aprovada%s" % (task["id"], " e pedido encerrado" if close else "")
+        steps = next_steps(office)
+    say_ok(office, text, steps[0] if steps and not close else None)
+
+
 # ---------------------------------------------------------------- equipe
+
+def hire(office, id, title=None, name=None, short=None, role=None, color="#4F8A8B", accessory="none", desk=None,
+         quiet=False):
+    """Cria um especialista que o elenco não tem (jurídico, orçamentista, SEO...)."""
+    agents = office.state["agents"]
+    if not slug_id(id) or id in indexed(agents):
+        raise OfficeError("ID inválido ou já usado: %s (minúsculas, números e hífen)." % id)
+    if accessory not in ACCESSORIES:
+        raise OfficeError("Acessório inválido: %s. Use: %s." % (accessory, ", ".join(ACCESSORIES)))
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+        raise OfficeError("A cor precisa ser hexadecimal, como #44AA88.")
+    used = {a["desk"] for a in agents if a["enabled"]}
+    desk = office.location(desk) if desk else \
+        next((d for d in ("desk_flex_1", "desk_flex_2", "desk_dev_4", "desk_dev_3") if d not in used), None)
+    if not desk or desk in used:
+        raise OfficeError("Não há mesa livre. Desative alguém ou escolha outra com --desk.")
+    title, name = clip(title or "Especialista", 60), clip(name or id.capitalize(), 20)
+    agents.append(new_agent(dict(id=id, name=name, short=clip(short or name, 16), title=title,
+                                 role=role or "custom", color=color, accessory=accessory, desk=desk), True))
+    text = "%s entrou no time (%s)" % (name, title)
+    if not quiet:
+        office.emit("team", None, text=text)
+    return text
+
 
 def cmd_team(args):
     with session(args.dir, write=args.action != "list") as office:
@@ -1258,27 +1500,15 @@ def cmd_team(args):
         if not args.id:
             raise OfficeError("Uso: team %s ID" % args.action)
         if args.action == "add":
-            if not slug_id(args.id) or args.id in indexed(agents):
-                raise OfficeError("ID inválido ou já usado: %s (minúsculas, números e hífen)." % args.id)
-            used = {a["desk"] for a in agents if a["enabled"]}
-            desk = office.location(args.desk) if args.desk else \
-                next((d for d in ("desk_flex_1", "desk_flex_2", "desk_dev_4", "desk_dev_3") if d not in used), None)
-            if not desk or desk in used:
-                raise OfficeError("Não há mesa livre. Desative alguém ou escolha outra com --desk.")
-            if not re.fullmatch(r"#[0-9A-Fa-f]{6}", args.color):
-                raise OfficeError("--color precisa ser hexadecimal, como #44AA88.")
-            name = clip(args.name or args.id.capitalize(), 20)
-            agents.append(new_agent(dict(id=args.id, name=name, short=clip(args.short or name, 16),
-                                         title=clip(args.title or "Especialista", 60), role=args.role or "custom",
-                                         color=args.color, accessory=args.accessory, desk=desk), True))
-            text = "%s entrou no time (%s)" % (name, args.title or "Especialista")
+            text = hire(office, args.id, title=args.title, name=args.name, short=args.short, role=args.role,
+                        color=args.color, accessory=args.accessory, desk=args.desk, quiet=True)
         else:
             agent = office.agent(args.id, enabled=False)
             enable = args.action == "enable"
             if not enable:
                 if agent["id"] in CORE:
                     raise OfficeError("%s não pode sair: toda entrega passa pelo QA e volta ao CEO." % agent["id"])
-                if agent["role"] in PROJECT_TYPES[office.state["project"]["type"]]["required"] \
+                if agent["role"] in required_roles(office) \
                         and len(office.by_role(agent["role"])) == 1:
                     raise OfficeError("%s é obrigatório neste tipo de projeto." % agent["id"])
                 open_tasks = [t["id"] for t in office.state["tasks"]
@@ -1330,6 +1560,8 @@ def next_steps(office):
     for t in office.state["tasks"]:
         if t["column"] == "review":
             steps.append("review %s" % t["id"])
+        elif t["column"] == "doing" and not t["blocked"] and project_size(office) == "small":
+            steps.append("done %s --artifact ARQUIVO --notes ..." % t["id"])
         elif t["column"] == "todo" and set(t["depends_on"]) <= done:
             if not office.agent(t["assignee"], enabled=False)["task"]:
                 steps.append("start %s %s" % (t["assignee"], t["id"]))
@@ -1346,8 +1578,9 @@ def cmd_status(args):
             print(json.dumps(office.state, ensure_ascii=False, indent=1))
             return
         project = office.state["project"]
-        print("%s · %s · %s · evento #%d" % (project["name"], project["type_label"], project["status"],
-                                             office.state["seq"]))
+        print("%s · %s · tamanho %s · %s · evento #%d" % (
+            project["name"], project["type_label"], SIZES[project_size(office)]["label"].lower(), project["status"],
+            office.state["seq"]))
         print_tasks(office)
         print("Equipe")
         for a in office.state["agents"]:
@@ -1378,6 +1611,8 @@ def cmd_validate(args):
                 problems.append("%s: responsável %s não existe" % (t["id"], t["assignee"]))
             if t["column"] == "done" and not any(r["verdict"] == "approved" for r in t["reviews"]):
                 problems.append("%s está concluída sem aprovação" % t["id"])
+        if project_size(office) not in SIZES:
+            problems.append("tamanho %s" % project_size(office))
         if state["ui"]["theme_mode"] not in THEMES or state["ui"]["time_of_day"] not in TIMES:
             problems.append("ui inválida: %s" % state["ui"])
         placed = sorted(x for ids in (state.get("kanban") or {}).values() for x in ids)
@@ -1432,12 +1667,27 @@ def build_parser():
     p.add_argument("--project", required=True, help="nome curto do projeto")
     p.add_argument("--request", required=True, help="o pedido do usuário")
     p.add_argument("--type", choices=sorted(PROJECT_TYPES), default="technical", help="rota do projeto")
+    p.add_argument("--size", default="auto", help="pequeno, medio, grande ou auto (padrão: pelo plano)")
     p.add_argument("--devs", type=int, help="quantos construtores (0 a 4)")
     p.add_argument("--with", dest="with_", help="agentes extras, separados por vírgula")
     p.add_argument("--without", help="agentes a deixar de fora")
-    p.add_argument("--plan", help="JSON com a lista de tarefas")
+    p.add_argument("--plan", help="JSON com as tarefas e, se preciso, os especialistas extras")
     p.add_argument("--theme", choices=THEMES, help="visual inicial do painel (padrão: cozy)")
     p.add_argument("--force", action="store_true", help="arquiva o projeto aberto e recomeça")
+
+    p = add("quick", cmd_quick, "pedido pequeno: abre, cria a tarefa e começa (ou encaixa no projeto aberto)")
+    p.add_argument("agent"), p.add_argument("title", help="o que vai ser feito, em poucas palavras")
+    p.add_argument("--request", help="o pedido do usuário"), p.add_argument("--detail"), p.add_argument("--say")
+    p.add_argument("--specialist", metavar="CARGO", help="cria o agente com esse cargo, se ele não existe")
+
+    p = add("done", cmd_done, "entrega, revisa e aprova uma tarefa já conferida; no pedido pequeno, encerra")
+    p.add_argument("task", nargs="?", help="padrão: a única em andamento")
+    p.add_argument("--notes", required=True, help="o que foi conferido"), p.add_argument("--say")
+    p.add_argument("--artifact", action="append"), p.add_argument("--no-artifact", help="motivo de não haver arquivo")
+    p.add_argument("--summary", help="o que ficou pronto (texto do painel)")
+
+    p = add("size", cmd_size, "fixa o tamanho do pedido, ou volta ao automático")
+    p.add_argument("size", help="pequeno, medio, grande ou auto")
 
     p = add("task", cmd_task, "cria, importa, ajusta, remove ou lista tarefas")
     p.add_argument("action", choices=("add", "import", "edit", "remove", "list"))

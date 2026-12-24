@@ -198,13 +198,13 @@ class Desk:
 
         Só vale depois que o comando deu certo (`worked`); um passo recusado não troca ninguém de mesa."""
         command = str((payload.get("tool_input") or {}).get("command") or "")
-        if "state_updater.py" not in command and not re.search(r"\boffice\s+(start|review|submit)\b|\$\{?(OFFICE|O|U)\b", command):
+        if "state_updater.py" not in command and not re.search(r"\boffice\s+(start|quick|review|submit|done)\b|\$\{?(OFFICE|O|U)\b", command):
             return False
         key = payload.get("agent_id") or "main:" + str(payload.get("session_id") or "")
-        calls = re.findall(r"(?:state_updater\.py[\"']?|\$\{?\w+\}?|\boffice)\s+(start|submit|review|approve|reject)\s+"
+        calls = re.findall(r"(?:state_updater\.py[\"']?|\$\{?\w+\}?|\boffice)\s+(start|quick|submit|review|approve|reject|done)\s+"
                                     r"([A-Za-z0-9_-]+)", command)
         for verb, who in calls if worked else ():
-            if verb == "start" and who in self.enabled:
+            if verb in ("start", "quick") and who in self.enabled:
                 self.bind(key, who)
             elif verb == "review":
                 task = next((t for t in self.state.get("tasks", []) if t["id"] == who), None)
