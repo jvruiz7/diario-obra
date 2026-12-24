@@ -1,6 +1,6 @@
 ---
 name: virtual-office
-description: Transforma o Claude em um escritório virtual com vários agentes (CEO, arquiteto, pesquisa, devs, designer, QA, concorrência, social media, copywriter, tráfego pago e especialistas criados na hora) que o usuário acompanha ao vivo como um jogo 2D isométrico no navegador, com Kanban, diário e revisão de qualidade obrigatória. Adapta equipe e etapas a pedidos pequenos, médios e grandes, de uma correção a um lançamento. Use sempre que o usuário pedir escritório virtual, time de agentes, multiagentes, "coloca a equipe para trabalhar", painel ou jogo dos agentes, e para qualquer novo pedido, mesmo pequeno, enquanto houver um escritório ativo na conversa. Use também, mesmo sem citarem o escritório, para projetos conduzidos por papéis, como lançamento de produto, análise de concorrentes com escopo de MVP, playbook de redes sociais, landing page com copy, plano de mídia com UTMs e testes A/B. Não use para pergunta solta ou ajuste rápido se ninguém falou em escritório.
+description: Transforma o Claude em um escritório virtual com vários agentes (CEO, arquiteto, pesquisa, devs, designer, QA, concorrência, social media, copywriter, tráfego pago e especialistas criados na hora) que o usuário acompanha ao vivo como um jogo 2D isométrico no navegador, com Kanban, diário e revisão de qualidade obrigatória. Adapta equipe e etapas a pedidos pequenos, médios e grandes, de uma correção a um lançamento. Use sempre que o usuário pedir escritório virtual, time de agentes, multiagentes, "coloca a equipe para trabalhar", painel ou jogo dos agentes, e para qualquer novo pedido, mesmo pequeno, enquanto houver um escritório ativo na conversa. Use também, mesmo sem citarem o escritório, para projetos conduzidos por papéis, como lançamento de produto, análise de concorrentes com escopo de MVP, playbook de redes sociais, landing page com copy, plano de mídia com UTMs e testes A/B. Só não use para pergunta solta ou ajuste rápido se ninguém pediu o escritório, nem na conversa nem no CLAUDE.md.
 ---
 
 # Grande Escritório Virtual
@@ -37,7 +37,7 @@ tokens do usuário sem melhorar o resultado; equipe de menos num lançamento dei
 
 | Tamanho | O pedido é assim | Equipe | Caminho |
 |---|---|---|---|
-| Só pergunta | Cabe numa resposta; nada é criado nem alterado | — | Responda direto, sem registrar |
+| Só pergunta | Cabe numa resposta; nada é criado nem alterado | — | Responda direto. Se o usuário quer o escritório sempre ativo: `quick`, responda, `done --no-artifact` |
 | **Pequeno** (1 ou 2 tarefas) | Uma entrega, uma especialidade: corrigir, revisar, escrever, montar uma planilha | Quem faz, QA e CEO | `quick` → trabalho → conferência → `done` |
 | **Médio** (3 a 5) | Entregas que se ligam, ou mais de uma especialidade | Só quem tem tarefa, QA e CEO | Plano → ciclo por tarefa → `finish` |
 | **Grande** (6 ou mais, ou lançamento) | Várias frentes, do mercado ao anúncio | A rota inteira | O mesmo, com os papéis obrigatórios da rota |
@@ -110,7 +110,8 @@ office init --project "Portal de vistorias" --request "O pedido do usuário, com
 
 ### Mostre ao usuário
 
-Ponha o painel no ar antes de começar o trabalho, para ele ver desde o início. Num pedido pequeno com o painel
+Abra o escritório, ponha o painel no ar e passe o link **antes** de ler arquivos ou buscar dados: a leitura já é
+trabalho, e o usuário quer ver desde o início. Num pedido pequeno com o painel
 já no ar, basta atualizar no começo e no fim:
 
 | Onde o usuário está | O que fazer |
