@@ -1,103 +1,204 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Chat da live</title>
 <style>
-/* chat da live para o OBS: 426 x 791, fundo transparente. A = cartaz preto e ciano, B = quarto à noite */
+/* chat da live para o OBS: 426 x 791, fundo transparente. A = balão de mangá em preto, branco e ciano; B = vidro e neon.
+   cada pessoa tem um bicho: silhueta na cor dela, a insígnia do tempo de inscrição, ou a foto do dono do canal */
 @font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;src:url(data:font/woff2;base64,@@FONTE@@) format('woff2')}
 *{margin:0;box-sizing:border-box}
 html,body{height:100%;background:transparent;overflow:hidden}
-body{font:500 25px/1.28 Archivo,'Segoe UI',sans-serif;color:#f2f5f6;-webkit-font-smoothing:antialiased}
-#lista{position:absolute;inset:0;padding:10px 14px 14px;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;overflow:hidden;
-  -webkit-mask-image:linear-gradient(transparent 0,#000 90px);mask-image:linear-gradient(transparent 0,#000 90px)}
-.msg{position:relative;flex:none;overflow-wrap:anywhere;animation:entra .5s steps(9,end) both}
-.cab{display:flex;align-items:center;gap:7px;min-width:0}
-.nome{font-size:18.5px;font-weight:850;font-stretch:122%;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.selo{flex:none;font-size:12.5px;font-weight:900;font-stretch:115%;line-height:1;padding:4px 6px 3px;letter-spacing:.3px}
-.cab img{flex:none;height:30px;margin:-4px 0}
-.txt img{height:1.42em;vertical-align:-.38em;margin:0 2px}
-.so-emote .txt img{height:62px;vertical-align:middle}
-.resp{font-size:17px;opacity:.72;line-height:1.2;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body{font:550 23px/1.26 Archivo,'Segoe UI',sans-serif;color:#f2f5f6;-webkit-font-smoothing:antialiased}
+#lista{position:absolute;inset:0;padding:10px 15px 18px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:15px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(transparent 0,#000 70px);mask-image:linear-gradient(transparent 0,#000 70px)}
+.grupo{position:relative;flex:none;display:flex;gap:10px;align-items:flex-start}
+.dono{flex-direction:row-reverse}
+.bicho{position:relative;flex:none;width:60px;height:60px;display:grid;place-items:center;animation:pula .55s cubic-bezier(.2,1.6,.4,1) both}
+.bicho img{position:relative;width:100%;height:100%;object-fit:contain}
+.bicho i{position:relative;width:88%;height:88%;background:var(--cor);-webkit-mask:var(--silhueta) center/contain no-repeat;mask:var(--silhueta) center/contain no-repeat}
+.bicho b{position:relative;font-weight:900;font-size:32px;font-stretch:120%;color:var(--cor);text-transform:uppercase}
+.falas{flex:0 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.dono .falas{align-items:flex-end}
+.cab{display:flex;align-items:center;gap:6px;max-width:100%;position:relative;z-index:1}
+.nome{font-weight:900;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.selo{flex:none;font-size:13px;font-weight:900;font-stretch:108%;line-height:1;padding:4px 6px 3px;letter-spacing:.3px;white-space:nowrap}
+.msg{position:relative;max-width:100%;overflow-wrap:anywhere;animation:entra .5s steps(9,end) both}
+.txt{max-height:7.6em;overflow:hidden;text-wrap:pretty}
+.txt img{height:1.5em;vertical-align:-.42em;margin:0 2px}
+.txt .cita{font-weight:850}
+.resp{font-size:16px;font-weight:650;opacity:.7;line-height:1.2;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* só emote: vira figurinha, sem balão */
+.msg.figura{background:none!important;border:0!important;box-shadow:none!important;padding:2px 0!important}.msg.figura::before,.msg.figura::after{display:none!important}
+.figura .txt{max-height:none;line-height:1;display:flex;flex-wrap:wrap;gap:4px;color:#f2f5f6}
+.figura .txt img{height:54px;margin:0;vertical-align:top;animation:pula .6s cubic-bezier(.2,1.7,.4,1) .12s both}
+.f1 .txt img{height:128px}.f2 .txt img,.f3 .txt img{height:92px}
+/* o que acontece na live: inscrição, presente, raid, resgate */
+.evento{position:relative;flex:none;display:flex;align-items:center;gap:12px;padding:10px 14px;margin-left:3px;animation:entra .5s steps(9,end) both}
+.evento img{flex:none;width:76px;height:76px;object-fit:contain;margin:-14px 0;animation:festa 1.1s ease-in-out 4}
+.evento div{min-width:0}
+.oque{font-weight:900;font-stretch:80%;font-size:27px;line-height:1.02;text-transform:uppercase}
+.quem{font-weight:750;font-size:19px;line-height:1.2;margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .sai{animation:sai .3s steps(5,end) both}
-#vazio{position:absolute;inset:auto 14px 26px;text-align:center;font-weight:850;font-stretch:122%;font-size:22px;line-height:1.35;animation:pisca 2.4s ease-in-out infinite}
-#lista:not(:empty)+#vazio{display:none}
-@keyframes pisca{50%{opacity:.35}}
+#vazio{position:absolute;inset:0 14px;text-align:center;font-weight:900;font-size:27px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#vazio .dorme{position:relative;width:210px;height:210px;margin-bottom:6px;animation:respira 3.2s ease-in-out infinite;transform-origin:50% 100%}
+#vazio .dorme img{width:100%;height:100%;object-fit:contain}
+#vazio .dorme span{position:absolute;right:4px;top:6px;font-size:30px;font-weight:900;opacity:0;animation:zzz 3.2s ease-out infinite}
+#vazio .dorme span+span{animation-delay:1.05s;font-size:24px}#vazio .dorme span+span+span{animation-delay:2.1s;font-size:19px}
+#vazio.acorda{display:none}
+@keyframes respira{50%{transform:scale(1.035,.955)}}
+@keyframes zzz{0%{opacity:0;transform:translate(0,14px) rotate(-8deg)}25%{opacity:1}100%{opacity:0;transform:translate(34px,-52px) rotate(14deg)}}
+@keyframes pula{0%{opacity:0;transform:scale(.2) rotate(-24deg)}100%{opacity:1;transform:none}}
+@keyframes festa{0%,100%{transform:none}30%{transform:translateY(-9px) rotate(-7deg)}70%{transform:translateY(-3px) rotate(6deg)}}
 /* entrada em glitch: fatias fora do lugar que se encaixam, como na transição */
 @keyframes entra{
- 0%{opacity:0;transform:translateX(-34px);clip-path:inset(0 0 88% 0)}
- 15%{opacity:1;transform:translateX(26px) skewX(-9deg);clip-path:inset(52% 0 14% 0)}
- 30%{transform:translateX(-18px);clip-path:inset(8% 0 58% 0)}
- 45%{transform:translateX(12px) skewX(5deg);clip-path:inset(30% 0 0 0)}
- 60%{transform:translateX(-7px);clip-path:inset(0 0 22% 0)}
- 75%{transform:translateX(4px);clip-path:inset(0)}
- 100%{opacity:1;transform:none;clip-path:inset(-12px)}}
+ 0%{opacity:0;transform:translateX(-34px);clip-path:inset(0 -20px 88% -20px)}
+ 15%{opacity:1;transform:translateX(22px) skewX(-9deg);clip-path:inset(52% -20px 14% -20px)}
+ 30%{transform:translateX(-16px);clip-path:inset(8% -20px 58% -20px)}
+ 45%{transform:translateX(11px) skewX(5deg);clip-path:inset(30% -20px -20px -20px)}
+ 60%{transform:translateX(-6px);clip-path:inset(-20px -20px 22% -20px)}
+ 75%{transform:translateX(3px);clip-path:inset(-20px)}
+ 100%{opacity:1;transform:none;clip-path:inset(-20px)}}
 @keyframes sai{to{opacity:0;transform:translateX(40px) skewX(-14deg);clip-path:inset(38% 0 38% 0)}}
-.risco{position:absolute;height:7px;pointer-events:none;animation:risco .5s steps(6,end) both}
+.risco{position:absolute;height:6px;pointer-events:none;z-index:2;animation:risco .5s steps(6,end) both}
 @keyframes risco{0%{opacity:1;transform:translateX(-50px)}50%{opacity:1;transform:translateX(46px) scaleX(1.6)}100%{opacity:0;transform:translateX(90px) scaleX(.2)}}
 
-/* A: etiqueta sólida com o nome, texto num cartão preto */
-.A .nome{background:var(--cor);color:#0a0c0f;padding:7px 10px 6px}
-.A .cab{margin-left:-2px}.A .txt{background:#12171c;border-left:5px solid var(--cor);padding:9px 12px 10px;margin-top:0}
-.A .resp{padding-left:2px}
-.A .selo{background:#f2f5f6;color:#0a0c0f}
-.A .dono .txt{background:#16cdf2;color:#0a0c0f;border-color:#f2f5f6;font-weight:650}.A .dono .nome{background:#f2f5f6}.A .dono .selo{background:#16cdf2}
-.A #vazio{color:#16cdf2}
-/* B: nome em neon, texto num vidro azul-escuro */
-.B .msg{background:linear-gradient(100deg,#0b2c3dd9,#071621b3);border-radius:10px;padding:10px 13px 11px;box-shadow:inset 0 0 0 1.5px #2fd3fb40,0 0 14px #2fd3fb1f}
-.B .nome{color:var(--cor);text-shadow:0 0 6px color-mix(in srgb,var(--cor) 55%,transparent);padding:5px 8px;margin:-2px 0 -2px -8px}
-.B .txt{margin-top:3px;color:#eefaff}
-.B .selo{border:1.5px solid #7fe9ff;border-radius:5px;color:#d9f7ff;box-shadow:0 0 8px #2fd3fb66;padding:3px 5px 2px}
-.B .dono{background:linear-gradient(100deg,#0f7596e6,#0b3a50cc);box-shadow:inset 0 0 0 2px #7fe9ff,0 0 18px #2fd3fb70}
-.B #vazio{color:#7fe9ff;text-shadow:0 0 16px #2fd3fb}
+/* A: balão de mangá, papel branco e sombra dura na cor da pessoa */
+.A .bicho::before{content:'';position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle,var(--cor) 1.7px,transparent 2.1px) 0 0/7px 7px;opacity:.55}
+.A .bicho:not(.foto){filter:drop-shadow(0 0 0 #0000)}
+.A .cab{margin-bottom:-13px;margin-left:8px;max-width:calc(100% - 8px);transform:rotate(-1.6deg);transform-origin:0 100%}
+.A .dono .cab{margin:0 8px -13px 0;transform:rotate(1.4deg);transform-origin:100% 100%}
+.A .nome{background:var(--cor);color:#0a0c0f;font-stretch:78%;font-size:22px;padding:6px 10px 5px;letter-spacing:.2px;box-shadow:0 0 0 3px #0a0c0f}
+.A .selo{background:#0a0c0f;color:#f2f5f6;box-shadow:inset 0 0 0 2px #f2f5f6,0 0 0 3px #0a0c0f;padding:6px 7px 5px}
+.A .msg{background:#f4f7f8;color:#0b0e11;padding:14px 14px 10px;box-shadow:5px 5px 0 var(--cor)}
+.A .msg+.msg{padding-top:9px}
+.A .msg::before{content:'';position:absolute;left:-13px;top:17px;width:14px;height:19px;background:inherit;clip-path:polygon(100% 0,0 22%,100% 100%)}
+.A .msg+.msg::before{display:none}
+.A .dono .msg{background:#16cdf2;box-shadow:-5px 5px 0 #f4f7f8;font-weight:650}
+.A .dono .msg::before{left:auto;right:-13px;transform:scaleX(-1)}
+.A .dono .nome{background:#0a0c0f;color:#f4f7f8;box-shadow:inset 0 0 0 2px #f4f7f8,0 0 0 3px #0a0c0f}.A .dono .selo{background:#f4f7f8;color:#0a0c0f;box-shadow:0 0 0 3px #0a0c0f}
+.A .txt .cita{color:#006f8a}.A .dono .txt .cita{color:#0a0c0f}
+.A .chama .msg{outline:3px solid #0a0c0f;outline-offset:-7px}
+.A .evento{background:#0a0c0f radial-gradient(circle,#16cdf2 1.5px,transparent 1.9px) 0 0/9px 9px;box-shadow:inset 0 0 0 3px #16cdf2,5px 5px 0 #f4f7f8;background-blend-mode:normal}
+.A .evento::before{content:'';position:absolute;inset:3px;background:linear-gradient(90deg,#0a0c0f 72%,#0a0c0f99)}.A .evento>*{position:relative}
+.A .oque{color:#16cdf2}
+.A #vazio{color:#f4f7f8;font-stretch:80%;font-size:34px}.A #vazio span{color:#16cdf2}
+/* B: anel de neon e balão de vidro */
+.B .bicho::before{content:'';position:absolute;inset:1px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#12506a,#06131d 72%);box-shadow:0 0 0 2.5px var(--cor),0 0 14px var(--cor)}
+.B .bicho{margin-top:2px}.B .bicho img{width:90%;height:90%}.B .bicho i{width:66%;height:66%}
+.B .cab{padding:1px 2px 0}
+.B .nome{color:var(--cor);font-stretch:118%;font-size:19px;padding:3px 0 4px;text-shadow:0 0 10px #2fd3fb80}
+.B .selo{border-radius:20px;color:#04222e;background:#7fe9ff;box-shadow:0 0 10px #2fd3fb99;padding:5px 8px 4px}
+.B .msg{background:linear-gradient(135deg,#123f55f2,#0a2130e6 60%,#0a1b28e6);color:#f0fbff;border-radius:5px 20px 20px 20px;padding:10px 15px 11px;box-shadow:inset 0 0 0 1.5px #5fe0ff66,inset 0 1px 0 #c9f6ff66,0 4px 16px #00000080}
+.B .msg+.msg{border-radius:20px}
+.B .dono .msg{background:linear-gradient(135deg,#25c9f0,#0e86ad);color:#021a24;font-weight:680;border-radius:20px 5px 20px 20px;box-shadow:0 0 20px #2fd3fb8c,inset 0 1px 0 #e6fbff}
+.B .dono .msg+.msg{border-radius:20px}
+.B .dono .nome{color:#eafaff}
+.B .txt .cita{color:#7fe9ff}.B .dono .txt .cita{color:#02303f}
+.B .chama .msg{box-shadow:inset 0 0 0 2.5px #7fe9ff,0 0 18px #2fd3fb99}
+.B .evento{border-radius:20px;background:linear-gradient(100deg,#0f7ea3,#0a3046 75%);box-shadow:0 0 0 2px #7fe9ff,0 0 24px #2fd3fb99}
+.B .oque{color:#eafaff;text-shadow:0 0 14px #2fd3fb}.B .quem{color:#bff3ff}
+.B #vazio{color:#eafaff;font-stretch:112%;font-size:24px;text-shadow:0 0 16px #2fd3fb}
 </style></head>
-<body class="@@ESTILO@@"><div id="lista"></div><div id="vazio">MANDA UM SALVE<br>NO CHAT!</div>
+<body class="@@ESTILO@@"><div id="lista"></div><div id="vazio"></div>
 <script>
 'use strict';
 const CANAL = '@@CANAL@@';
 const SALA = @@SALA@@;          // número da sala de chat; null = descobrir pelo nome do canal
 const CHAVE = '@@CHAVE@@';      // chave pública do chat da Kick; se um dia ela trocar (erro 4001), é só pôr a nova aqui
 const INSIGNIAS = @@INSIGNIAS@@; // meses de inscrição: imagem; vazio = selo SUB escrito
+const EMOTES = @@EMOTES@@;       // nome: imagem. Quem escrever !nome no chat vê o emote na tela, mesmo sem inscrição
+const PREFIXO = '@@PREFIXO@@';    // o que a Kick põe na frente dos emotes do canal, quando não é o nome dele
+const FOTO = '@@AVATAR@@';       // foto do dono do canal; vazio = inicial do nome
+const SILHUETA = '@@SILHUETA@@'; // bicho de quem não é inscrito, em uma cor só; vazio = inicial do nome
+const ID_CANAL = @@IDCANAL@@;    // número do canal, só para os avisos de Kicks; null = sem eles
 const MAXIMO = 14;              // mensagens guardadas na tela
+const QUIETO = 180000;          // sem ninguém escrever por 3 minutos, aparece um convite
 const CORES = ['#16cdf2', '#f2f5f6', '#5ff0c8', '#8db8ff', '#ffd84d', '#c9a2ff'];
-const lista = document.getElementById('lista'), vistas = new Set();
+const lista = document.getElementById('lista'), vazio = document.getElementById('vazio'), vistas = new Set(), chegaram = new Set();
+if (SILHUETA) document.documentElement.style.setProperty('--silhueta', `url(${SILHUETA})`);
 
 const cor = nome => { let h = 0; for (const c of nome.toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return CORES[h % CORES.length]; };
-const el = (classe, texto) => { const e = document.createElement('div'); e.className = classe; if (texto != null) e.textContent = texto; return e; };
+const el = (classe, texto, tag = 'div') => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; };
+const foto = (src, alt = '') => { const i = new Image(); i.alt = alt; i.src = src; return i; };
 const SELOS = { broadcaster: 'DONO', moderator: 'MOD', vip: 'VIP', og: 'OG', founder: 'FUNDADOR', subscriber: 'SUB' };
+const faixas = Object.keys(INSIGNIAS).map(Number).sort((a, b) => a - b), faixaDe = meses => faixas.filter(n => n <= meses).pop();
+const tempo = m => m < 12 ? (m === 1 ? '1 MÊS' : m + ' MESES') : Math.floor(m / 12) + (m < 24 ? ' ANO' : ' ANOS');
+
+// com a tela vazia, o mascote dorme esperando alguém escrever
+if (faixas.length) { const d = el('dorme'); d.append(foto(INSIGNIAS[faixas[0]]), ...'zzz'.split('').map(z => el('', z, 'span'))); vazio.append(d); }
+vazio.append(el('', 'Manda um salve'), el('', 'no chat!'));
 
 // o texto do chat vem de qualquer pessoa: entra sempre como texto, nunca como código da página
+const meu = nome => { const n = nome.toLowerCase(), k = [n, ...[PREFIXO, CANAL.toLowerCase()].map(p => p && n.startsWith(p) ? n.slice(p.length) : '')].find(x => x && Object.hasOwn(EMOTES, x)); return k ? EMOTES[k] : null; };
 function conteudo(txt) {
-  const d = el('txt'); let i = 0, sobra = false;
-  for (const m of txt.matchAll(/\[emote:(\d+):([^\]]*)\]/g)) {
-    const antes = txt.slice(i, m.index); if (antes.trim()) sobra = true;
-    d.append(antes); i = m.index + m[0].length;
-    const img = new Image(); img.alt = m[2]; img.src = `https://files.kick.com/emotes/${m[1]}/fullsize`; img.onerror = () => img.replaceWith(m[2]); d.append(img);
+  const d = el('txt'); let i = 0, sobra = false, emotes = 0, chama = false;
+  const texto = t => { if (t.trim()) sobra = true; d.append(t); };
+  for (const m of txt.matchAll(/\[emote:(\d+):([^\]]*)\]|(^|\s)!([\p{L}\d]+)(?=\s|$)|@[\w.-]+/gu)) {
+    const propria = m[4] && meu(m[4]); if (m[4] && !propria) continue;
+    texto(txt.slice(i, m.index)); i = m.index + m[0].length;
+    if (m[1] || propria) {
+      const nome = m[2] ?? m[4], img = foto(propria || meu(nome) || `https://files.kick.com/emotes/${m[1]}/fullsize`, nome); if (m[3]) d.append(m[3]);
+      emotes++; img.onerror = () => { img.closest('.msg')?.classList.remove('figura'); img.replaceWith(nome); }; d.append(img);
+    } else { sobra = true; if (m[0].slice(1).toLowerCase() === CANAL.toLowerCase()) chama = true; d.append(el('cita', m[0], 'span')); }
   }
-  const fim = txt.slice(i); if (fim.trim()) sobra = true; d.append(fim);
-  return [d, i > 0 && !sobra];
+  texto(txt.slice(i));
+  return { txt: d, figura: emotes > 0 && !sobra && emotes, chama };
+}
+
+// as mensagens de cima deslizam para abrir espaço, em vez de pular
+function encaixa(muda) {
+  dica(false); clearTimeout(relogio); relogio = setTimeout(dica, QUIETO, true);
+  const antes = [...lista.children].map(e => [e, e.getBoundingClientRect().top]); muda(); vazio.classList.add('acorda');
+  for (let tudo = lista.querySelectorAll('.msg,.evento'), k = 0; k < tudo.length - MAXIMO; k++) apaga(tudo[k]);
+  for (const [e, y] of antes) { const d = y - e.getBoundingClientRect().top; if (d && e.isConnected) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+}
+function apaga(e) { const g = e.closest('.grupo'); e.remove(); if (g && !g.querySelector('.msg')) g.remove(); if (!lista.firstChild) vazio.classList.remove('acorda'); }
+function riscos(c) { for (let i = 0; i < 4; i++) { const r = el('risco'); r.style.cssText = `top:${Math.random() * 92}%;left:${Math.random() * 60}%;width:${30 + Math.random() * 90}px;background:${i % 2 ? '#f2f5f6' : '#16cdf2'};animation-delay:${i * 35}ms`; c.append(r); setTimeout(() => r.remove(), 900); } }
+
+function grupo(m, nome, autor) {
+  const g = el('grupo'), selos = (m.sender.identity || {}).badges || [], tipos = selos.map(b => b.type), dono = tipos.includes('broadcaster');
+  const meses = (selos.find(b => b.type === 'subscriber') || {}).count, faixa = faixaDe(meses);
+  g.dataset.autor = autor; g.style.setProperty('--cor', cor(nome)); if (dono) g.classList.add('dono');
+  const b = el('bicho'), letra = () => el('', [...nome][0] || '?', 'b');
+  if (dono && FOTO) { b.classList.add('foto'); b.append(foto(FOTO)); } else if (faixa) { b.dataset.faixa = faixa; b.append(foto(INSIGNIAS[faixa])); } else b.append(SILHUETA ? el('', null, 'i') : letra());
+  const cab = el('cab'), falas = el('falas'); cab.append(el('nome', nome));
+  const selo = Object.keys(SELOS).find(t => tipos.includes(t) && !(t === 'subscriber' && faixa));
+  if (selo) cab.append(el('selo', SELOS[selo])); else if (faixa) cab.append(el('selo', tempo(meses))); else if (!chegaram.has(autor)) cab.append(el('selo', 'CHEGOU'));
+  chegaram.add(autor); falas.append(cab); g.append(b, falas); return g;
 }
 
 function mostra(m) {
   if (!m || !m.sender || typeof m.content !== 'string' || vistas.has(m.id)) return;
   vistas.add(m.id); if (vistas.size > 400) vistas.delete(vistas.values().next().value);
-  const nome = String(m.sender.username || ''), c = el('msg'), cab = el('cab');
-  c.dataset.id = m.id; c.dataset.autor = m.sender.id ?? nome; c.style.setProperty('--cor', cor(nome));
-  const selos = (m.sender.identity || {}).badges || [], tipos = selos.map(b => b.type);
-  const meses = (selos.find(b => b.type === 'subscriber') || {}).count, faixa = Object.keys(INSIGNIAS).map(Number).filter(n => n <= meses).pop();
-  if (tipos.includes('broadcaster')) c.classList.add('dono');
-  cab.append(el('nome', nome));
-  const selo = Object.keys(SELOS).find(t => tipos.includes(t) && !(t === 'subscriber' && faixa)); if (selo) cab.append(el('selo', SELOS[selo]));
-  if (faixa) { const i = new Image(); i.src = INSIGNIAS[faixa]; i.alt = ''; cab.append(i); }
-  const orig = m.type === 'reply' && m.metadata && m.metadata.original_sender; if (orig) c.append(el('resp', '↪ respondendo ' + orig.username));
-  const [txt, soEmote] = conteudo(m.content); if (soEmote) c.classList.add('so-emote');
-  c.append(cab, txt);
-  for (let i = 0; i < 4; i++) { const r = el('risco'); r.style.cssText = `top:${Math.random() * 92}%;left:${Math.random() * 60}%;width:${40 + Math.random() * 120}px;background:${i % 2 ? '#f2f5f6' : '#16cdf2'};animation-delay:${i * 35}ms`; c.append(r); setTimeout(() => r.remove(), 900); }
-  // as mensagens de cima deslizam para abrir espaço, em vez de pular
-  const antes = [...lista.children].map(e => [e, e.getBoundingClientRect().top]); lista.append(c);
-  while (lista.children.length > MAXIMO) lista.firstChild.remove();
-  for (const [e, y] of antes) { const d = y - e.getBoundingClientRect().top; if (d && e.isConnected) e.animate([{ translate: `0 ${d}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+  const nome = String(m.sender.username || ''), autor = String(m.sender.id ?? nome), c = el('msg'); c.dataset.id = m.id; c.dataset.autor = autor;
+  const { txt, figura, chama } = conteudo(m.content), orig = m.type === 'reply' && m.metadata && m.metadata.original_sender;
+  if (orig) c.append(el('resp', '↪ respondendo ' + orig.username)); c.append(txt);
+  if (figura) c.classList.add('figura', 'f' + figura);
+  encaixa(() => {
+    // quem escreve várias seguidas fica num bloco só, sem repetir o nome
+    let g = lista.lastElementChild; const segue = g && g.dataset.autor === autor && g.classList.contains('grupo') && !g.querySelector('.sai') && g.querySelectorAll('.msg').length < 4;
+    if (!segue) { g = grupo(m, nome, autor); lista.append(g); }
+    if (chama || (orig && String(orig.username).toLowerCase() === CANAL.toLowerCase())) g.classList.add('chama');
+    g.querySelector('.falas').append(c); riscos(c);
+  });
 }
-const tira = e => { e.classList.add('sai'); setTimeout(() => e.remove(), 300); };
-const some = teste => [...lista.children].filter(teste).forEach(tira);
+const tira = e => { e.classList.add('sai'); setTimeout(() => apaga(e), 300); };
+const some = teste => [...lista.querySelectorAll('.msg,.evento')].filter(teste).forEach(tira);
 
+// cartão do que aconteceu na live
+function cartao(oque, quem, faixa) {
+  const c = el('evento'), t = el(); t.append(el('oque', oque), el('quem', quem));
+  if (faixas.length) c.append(foto(INSIGNIAS[faixaDe(faixa) || faixas[0]])); c.append(t); encaixa(() => { lista.append(c); riscos(c); });
+}
+// convite quando o chat fica parado; alterna entre o salve e um dos emotes
+let relogio, vez = 0; const nomes = Object.keys(EMOTES);
+function dica(liga) {
+  const velha = lista.querySelector('.dica'); if (velha) velha.remove(); if (!liga || !lista.firstChild) return;
+  const n = nomes[(vez >> 1) % (nomes.length || 1)], c = el('evento dica'), t = el(); c.dataset.dica = 1;
+  if (nomes.length && vez++ % 2 === 0) { c.append(foto(EMOTES[n])); t.append(el('oque', 'Digita !' + n), el('quem', 'e o emote aparece aqui na tela')); }
+  else { if (faixas.length) c.append(foto(INSIGNIAS[faixas[0]])); t.append(el('oque', 'Tá quieto aqui'), el('quem', 'manda um salve no chat!')); }
+  c.append(t); lista.append(c); relogio = setTimeout(dica, QUIETO, true);
+}
+
+const num = v => Number(v) || 0;
 function evento(nome, d) {
   switch (nome.split('\\').pop()) {
     case 'ChatMessageEvent': mostra(d); break;
@@ -105,6 +206,11 @@ function evento(nome, d) {
     case 'MessageDeletedEvent': some(e => e.dataset.id === String((d.message || {}).id)); break;
     case 'UserBannedEvent': some(e => e.dataset.autor === String((d.user || {}).id)); break;
     case 'ChatroomClearEvent': some(() => true); break;
+    case 'SubscriptionEvent': if (d.username) cartao(num(d.months) > 1 ? 'Evoluiu!' : 'Nova inscrição!', d.username + (num(d.months) > 1 ? ' · ' + tempo(num(d.months)).toLowerCase() : ''), num(d.months) || 1); break;
+    case 'GiftedSubscriptionsEvent': { const n = (d.gifted_usernames || []).length; if (n) cartao(n > 1 ? n + ' inscrições!' : 'Inscrição de presente!', (d.gifter_username || 'Alguém') + (n > 1 ? ' presenteou o chat' : ' deu para ' + d.gifted_usernames[0]), 3); break; }
+    case 'StreamHostEvent': if (d.host_username) cartao('Raid!', d.host_username + ' chegou com ' + num(d.number_viewers), 9); break;
+    case 'KicksGifted': if (d.sender) cartao(num((d.gift || {}).amount) + ' Kicks!', d.sender.username + ' mandou ' + ((d.gift || {}).name || 'um presente'), 24); break;
+    case 'RewardRedeemedEvent': if (d.username) cartao(d.reward_title || 'Recompensa', d.username + ' resgatou' + (d.user_input ? ': ' + d.user_input : ''), 6); break;
   }
 }
 
@@ -124,7 +230,7 @@ async function liga() {
   ws.onmessage = e => {
     batida(); let m; try { m = JSON.parse(e.data); } catch { return; }
     let d = m.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = {}; } }
-    if (m.event === 'pusher:connection_established') { espera = 1000; ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: `chatrooms.${sala}.v2` } })); }
+    if (m.event === 'pusher:connection_established') { espera = 1000; for (const canal of [`chatrooms.${sala}.v2`, `chatroom_${sala}`, ID_CANAL && `channel_${ID_CANAL}`].filter(Boolean)) ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: canal } })); }
     else if (m.event === 'pusher:ping') ws.send('{"event":"pusher:pong","data":{}}');
     else if (m.event === 'pusher:error') console.warn('chat:', d);
     else evento(m.event || '', d || {});
