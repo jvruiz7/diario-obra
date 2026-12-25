@@ -38,8 +38,8 @@ ANTES DA PRIMEIRA LIVE
    ligue o olho da fonte "Tela inteira (reserva)" e escolha o monitor do jogo.
    Atenção: ela mostra tudo o que estiver nesse monitor.
 
-   O chat usa a página de chat da Kick. Se ficar feio, troque o link da fonte
-   "Chat da Kick" pelo do chat do serviço de avisos.
+   O chat da cena Conversa é do pacote e lê o chat da Kick sozinho. Escreva algo
+   no seu chat para ver. O que a moderação apaga na Kick some da tela também.
 
    A live trava? Configurações > Saída: baixe de 6000 para 4500 kbps.
    Deu erro de codificador? No mesmo lugar, escolha x264.

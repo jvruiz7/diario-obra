@@ -6,7 +6,7 @@
 O arquivo sai com marcadores que o instalar.ps1 troca no computador de quem vai transmitir:
   @@PASTA@@   pasta onde o pacote foi copiado, com barras normais
   @@CAMERA@@  identificação da câmera no Windows (vazio = escolher no OBS)
-Câmera, jogo, chat e avisos são os mesmos nas duas versões: configurou uma vez, vale para tudo.
+Câmera, jogo e avisos são os mesmos nas duas versões: configurou uma vez, vale para tudo.
 """
 import argparse, json, uuid
 
@@ -14,7 +14,6 @@ TELA = (1920, 1080)
 AVISO, TAMANHO = (900, 360), .55  # tamanho do arquivo e quanto dele aparece na tela
 # onde o aviso aparece em cada cena (canto de cima, à esquerda): nunca em cima de título, link ou rosto
 LUGAR = {'Começa': (66, 745), 'Jogo': (712, 20), 'Conversa': (470, 693), 'Voltamos': (66, 745), 'Valeu': (1021, 766)}
-CSS_CHAT = 'body, html { background: transparent !important; margin: 0; overflow: hidden; }'
 
 
 def uid(nome):
@@ -51,8 +50,8 @@ def colecao(canal, nome):
         fonte('Tela inteira (reserva)', 'monitor_capture', {}),
         fonte('Câmera', 'dshow_input', dict(video_device_id='@@CAMERA@@', audio_output_mode=0), muted=True,
               private_settings=dict(mixer_hidden=True)),
-        fonte('Chat da Kick', 'browser_source', dict(url=f'https://kick.com/popout/{canal}/chat', width=426, height=791, css=CSS_CHAT),
-              private_settings=dict(mixer_hidden=True)),
+        *[fonte(f'Chat {v}', 'browser_source', dict(is_local_file=True, local_file=f'@@PASTA@@/{v}/cenas/chat.html', width=426, height=791, css=''),
+                private_settings=dict(mixer_hidden=True)) for v in 'AB'],
         fonte('Avisos', 'browser_source', dict(url='about:blank', width=AVISO[0], height=AVISO[1], reroute_audio=True)),
     ]
     for v in 'AB':
@@ -66,7 +65,7 @@ def colecao(canal, nome):
                 pilha = [('Captura do jogo', cheio), ('Tela inteira (reserva)', dict(cheio, visivel=False)),
                          ('Câmera', dict(x=44, y=700, larg=480, alt=270, modo=3)), (camada, cheio)]
             elif cena == 'Conversa':
-                pilha = [('Câmera', dict(x=70, y=172, larg=1296, alt=729, modo=3)), (camada, cheio), ('Chat da Kick', dict(x=1424, y=172))]
+                pilha = [('Câmera', dict(x=70, y=172, larg=1296, alt=729, modo=3)), (camada, cheio), (f'Chat {v}', dict(x=1424, y=172))]
             else:
                 pilha = [(camada, cheio)]
             if cena in LUGAR:
