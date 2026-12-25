@@ -176,7 +176,7 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
     c.restore();
   }
 
-  // ---- transição: cobre tudo entre .58 e .82 s; o corte é em .70 s
+  // ---- transição: cobre tudo entre .58 e .82 s; o corte é em .70 s. Acaba em 1.4 s; o resto, vazio, é a cauda do som
   function transicao(c, t, est) {
     const nome = textos.canal.toUpperCase(), n = nome.length, m0 = medir(c, nome, est === 'a' ? 'Anton' : 'ArqLar', est === 'a' ? 1200 : 1300, est === 'a' ? 1.25 : 1), ox = (L - (est === 'a' ? 1200 : 1300)) / 2, base = A / 2 + m0.h / 2;
     if (est === 'a') { const N = 6, hb = A / N; for (let i = 0; i < N; i++) { const e = i % 2 ? 1 : -1, a = sai(fx(t, i * .035, .36 + i * .035)), b = entra(fx(t, .82 + (N - 1 - i) * .035, 1.20 + (N - 1 - i) * .035)); if (a <= 0 || b >= 1) continue; const x = e * ((1 - a) * (L + 160)) - e * b * (L + 160); c.fillStyle = i % 3 === 1 ? COR.branco : COR.ciano; c.fillRect(x - 130, i * hb - 1, L + 260, hb + 2); c.fillStyle = COR.preto; c.fillRect(x - 20, i * hb - 1, L + 40, hb + 2); }
@@ -208,7 +208,7 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
     cenas[e + '_camera'] = { dur: DUR, alfa: true, larg: 900, alt: 640, desenhar: (c, t) => moldura(c, t, e, 50, 50, 784, 441, { tarja: 68 }) };
     cenas[e + '_conversa'] = { dur: DUR, alfa: true, desenhar: (c, t) => conversa(c, t, e) };
     for (const k of ['seguidor', 'inscrito', 'doacao', 'raid']) cenas[`${e}_${k}`] = { dur: AVISO.dur, alfa: true, umaVez: true, larg: AVISO.w, alt: AVISO.h, desenhar: (c, t) => aviso(c, t, k, e) };
-    cenas[e + '_transicao'] = { dur: 1.4, alfa: true, umaVez: true, desenhar: (c, t) => transicao(c, t, e) };
+    cenas[e + '_transicao'] = { dur: 1.7, alfa: true, umaVez: true, desenhar: (c, t) => transicao(c, t, e) };
     textos.paineis.forEach((p, i) => cenas[`${e}_painel${i + 1}`] = { dur: 1, parada: true, larg: PAINEL.w, alt: PAINEL.h, desenhar: c => painel(c, e, textos.paineis[i]) });
   }
   cenas.a_banner = { dur: DUR, parada: true, desenhar: (c, t) => { textos.banner[0] = textos.canal.toUpperCase(); poster(c, 0, 'banner', { larg: 900, ay: 1.5, faixa: 860, figura: busto('a', 1330, 935, 100) }); } };
