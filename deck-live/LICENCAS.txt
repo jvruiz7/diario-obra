@@ -1,0 +1,5 @@
+﻿O Deck da Live usa, dentro da página, estes trabalhos de licença livre:
+- Fontes Anton (Vernon Adams) e Archivo (Omnibus-Type): SIL Open Font License 1.1, https://openfontlicense.org
+- Desenhos Phosphor Icons (c) 2023 Phosphor Icons: licença MIT, https://opensource.org/license/mit
+- QR Code Generator (c) 2009 Kazuhiko Arase: licença MIT. "QR Code" é marca registrada da DENSO WAVE.
+Os sons foram feitos por código para este deck.

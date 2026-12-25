@@ -1,0 +1,73 @@
+﻿DECK DA LIVE
+============
+
+O tablet vira um painel de botões para o OBS. Nada é instalado no tablet.
+
+
+PRIMEIRA VEZ
+------------
+1. Extraia o ZIP inteiro (botão direito > Extrair Tudo) numa pasta que vai ficar,
+   como Documentos.
+2. Feche o OBS e dê dois cliques em ABRIR-DECK.
+   Se o Windows mostrar um aviso azul: Mais informações > Executar assim mesmo.
+3. Responda S. O Windows vai pedir permissão para liberar a porta: clique em Sim.
+4. Abre uma página com um QR code. Aponte a câmera do tablet para ele e toque no
+   link. O tablet precisa estar no mesmo Wi-Fi do computador.
+5. Abra o OBS.
+
+Nas próximas vezes: abra o atalho "Deck da Live" e deixe a janela minimizada.
+O tablet volta sozinho. Precisa do QR code de novo? Ele está em
+http://localhost:8787, no computador.
+
+
+NO TABLET
+---------
+- O quadradinho no canto de cima deixa em tela cheia.
+- iPad: no Safari, Compartilhar > Adicionar à Tela de Início. Abre sem a barra.
+- Se a tela apagar sozinha, aumente o tempo de tela nos ajustes do tablet.
+- Depois de 3 minutos sem toque, a tela escurece um pouco e anda uns pixels, para
+  não marcar. Os botões continuam funcionando.
+
+
+OS BOTÕES
+---------
+- Ciano: é a cena que está no ar. Vermelho: mudo, ao vivo ou gravando.
+- "Ao vivo" precisa segurar por um segundo, para não entrar nem sair sem querer.
+- "Visual" troca entre a versão A e a B, na mesma cena. O deck muda junto.
+- Se você falar com o microfone mudo durante a live, aparece um aviso grande.
+- Os sons tocam no computador e entram na live pelo "Som do computador".
+
+MUDAR UM BOTÃO
+   Toque no lápis, depois no botão. Para trocar de lugar, arraste.
+   No lápis também dá para criar páginas e mudar a quantidade de botões.
+
+SEUS PRÓPRIOS SONS
+   Ponha arquivos .mp3 ou .wav na pasta deck\sons e recarregue a página do tablet.
+   Depois crie um botão "Tocar um som".
+
+TECLAS E PROGRAMAS
+   Botão que aperta teclas ou abre programa só pode ser criado no computador, em
+   http://localhost:8787. É de propósito: assim ninguém cria um pelo Wi-Fi.
+   Se o jogo ou programa estiver aberto como administrador, o Windows não deixa
+   o deck apertar teclas nele.
+
+
+NÃO FUNCIONOU?
+--------------
+O tablet não abre a página
+   Os dois estão no mesmo Wi-Fi? Rede de visitantes não serve.
+   Na página do QR code, use "Tentar outro endereço".
+"Esperando o OBS abrir", mas ele está aberto
+   No OBS: Ferramentas > Configurações do servidor WebSocket > marque "Ativar
+   servidor WebSocket" > OK.
+A música não aparece no botão
+   Ela vem do leitor do Spotify do pacote da live. Abra o OBS pelo atalho do pacote.
+
+
+SEGURANÇA
+---------
+- O tablet entra com um código sorteado, que fica só no seu computador.
+- O deck não lê a chave da sua live, e nada sai da sua rede.
+- Use só na rede de casa. Quem tiver o QR code controla a sua live: não mostre na live.
+- Quer trocar o código? Apague o arquivo chave.txt em %LOCALAPPDATA%\DeckDaLive.
+- DESFAZER desliga a conexão do OBS, fecha a porta e apaga o atalho.
