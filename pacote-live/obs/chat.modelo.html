@@ -12,6 +12,7 @@ body{font:500 25px/1.28 Archivo,'Segoe UI',sans-serif;color:#f2f5f6;-webkit-font
 .cab{display:flex;align-items:center;gap:7px;min-width:0}
 .nome{font-size:18.5px;font-weight:850;font-stretch:122%;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .selo{flex:none;font-size:12.5px;font-weight:900;font-stretch:115%;line-height:1;padding:4px 6px 3px;letter-spacing:.3px}
+.cab img{flex:none;height:30px;margin:-4px 0}
 .txt img{height:1.42em;vertical-align:-.38em;margin:0 2px}
 .so-emote .txt img{height:62px;vertical-align:middle}
 .resp{font-size:17px;opacity:.72;line-height:1.2;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -53,6 +54,7 @@ body{font:500 25px/1.28 Archivo,'Segoe UI',sans-serif;color:#f2f5f6;-webkit-font
 const CANAL = '@@CANAL@@';
 const SALA = @@SALA@@;          // número da sala de chat; null = descobrir pelo nome do canal
 const CHAVE = '@@CHAVE@@';      // chave pública do chat da Kick; se um dia ela trocar (erro 4001), é só pôr a nova aqui
+const INSIGNIAS = @@INSIGNIAS@@; // meses de inscrição: imagem; vazio = selo SUB escrito
 const MAXIMO = 14;              // mensagens guardadas na tela
 const CORES = ['#16cdf2', '#f2f5f6', '#5ff0c8', '#8db8ff', '#ffd84d', '#c9a2ff'];
 const lista = document.getElementById('lista'), vistas = new Set();
@@ -78,10 +80,12 @@ function mostra(m) {
   vistas.add(m.id); if (vistas.size > 400) vistas.delete(vistas.values().next().value);
   const nome = String(m.sender.username || ''), c = el('msg'), cab = el('cab');
   c.dataset.id = m.id; c.dataset.autor = m.sender.id ?? nome; c.style.setProperty('--cor', cor(nome));
-  const tipos = ((m.sender.identity || {}).badges || []).map(b => b.type);
+  const selos = (m.sender.identity || {}).badges || [], tipos = selos.map(b => b.type);
+  const meses = (selos.find(b => b.type === 'subscriber') || {}).count, faixa = Object.keys(INSIGNIAS).map(Number).filter(n => n <= meses).pop();
   if (tipos.includes('broadcaster')) c.classList.add('dono');
   cab.append(el('nome', nome));
-  const selo = Object.keys(SELOS).find(t => tipos.includes(t)); if (selo) cab.append(el('selo', SELOS[selo]));
+  const selo = Object.keys(SELOS).find(t => tipos.includes(t) && !(t === 'subscriber' && faixa)); if (selo) cab.append(el('selo', SELOS[selo]));
+  if (faixa) { const i = new Image(); i.src = INSIGNIAS[faixa]; i.alt = ''; cab.append(i); }
   const orig = m.type === 'reply' && m.metadata && m.metadata.original_sender; if (orig) c.append(el('resp', '↪ respondendo ' + orig.username));
   const [txt, soEmote] = conteudo(m.content); if (soEmote) c.classList.add('so-emote');
   c.append(cab, txt);
