@@ -6,28 +6,11 @@ const JOGO = (() => {
   const clarao = t => LANCES.reduce((s, [i, f, d]) => { const x = mod(t - i, D); return x < d * 2 ? Math.max(s, f * Math.min(1, x / .05) * Math.exp(-Math.max(0, x - .05) / d * 2.2)) : s; }, 0);
   const CORES = { mato: '#12362f', mato2: '#1d5a49', mato3: '#2f8067', rota: '#8b9a6c', rota2: '#a4b07f', rio: '#1f8fb0', pedra: '#c9c7b4', pedra2: '#6d7470', azul: '#3aa7ff', azul2: '#0c3f7a', verm: '#ff5a48', verm2: '#6d1512', eu: '#28d3ff', manto: '#f4f8ff', pele: '#ffd9b8', rival: '#8a3bd6', ouro: '#ffd66b', painel: '#07131c', vida: '#48e06a', mana: '#3f8dff', raio: '#8ff2ff', branco: '#ffffff', roxo: '#c86bff' };
   const TINTA = { mato: '#07171d', mato2: '#0b3a46', mato3: '#0f6577', rota: '#12a3c0', rota2: '#15bcdc', rio: '#0a2a33', pedra: '#f2f5f6', pedra2: '#0b3a46', azul: '#f2f5f6', azul2: '#07171d', verm: '#07171d', verm2: '#07171d', eu: '#f2f5f6', manto: '#f2f5f6', pele: '#f2f5f6', rival: '#07171d', ouro: '#f2f5f6', painel: '#05090c', vida: '#f2f5f6', mana: '#14cdf0', raio: '#f2f5f6', branco: '#ffffff', roxo: '#07171d' };
-  // letreiro do pentakill: medalhão com encapuzado, asas de traço em azul e dourado, letra serifada
+  // letreiro da jogada boa: faixa com raio dos dois lados
   function letreiro(c, t, P) {
-    const azul = P === TINTA ? '#14cdf0' : P.eu, ouro = P.ouro, traco = (k, g, ...ls) => { c.strokeStyle = k; c.lineWidth = g; for (const l of ls) { c.beginPath(); l.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); } };
-    c.lineCap = 'butt'; c.lineJoin = 'miter'; const abre = lim((t - 6.12) / .45), asa = 1 - (1 - abre) ** 3;
-    for (const e of [-1, 1]) { c.save(); c.scale(e, 1);
-      // réguas de cima e de baixo
-      traco(azul, 4, [[62, -52], [62 + 228 * asa, -52]], [[4, 52], [4 + 296 * asa, 52]], [[150, 62], [150 + 80 * asa, 62]]);
-      // asas de cima
-      traco(azul, 5, [[70, -58], [82, -138], [100, -88], [112, -58]], [[84, -62], [88, -106]], [[122, -58], [112, -94], [138, -76], [146, -58]], [[150, -66], [142, -92], [168, -92], [186, -78]]); traco(ouro, 5, [[154, -60], [168, -78], [196, -60], [150, -60]]);
-      // cauda de baixo
-      traco(azul, 5, [[14, 60], [46, 76], [92, 62]], [[10, 84], [10, 168], [22, 182], [22, 84]], [[34, 84], [34, 160], [46, 172], [46, 82]], [[58, 80], [58, 140], [70, 152], [72, 76]]); traco(ouro, 6, [[84, 66], [82, 138], [96, 108], [100, 66]], [[104, 106], [120, 78], [124, 62]]);
-      c.restore(); }
-    // medalhão
-    const m = -106; c.fillStyle = P.painel; c.beginPath(); c.arc(0, m, 60, 0, TAU); c.fill(); c.strokeStyle = ouro; c.lineWidth = 6; c.stroke(); c.lineWidth = 4; c.beginPath(); c.arc(0, m, 70, TAU * .36, TAU * .64); c.stroke(); c.beginPath(); c.arc(0, m, 70, -TAU * .14, TAU * .14); c.stroke();
-    c.save(); c.beginPath(); c.arc(0, m, 56, 0, TAU); c.clip(); c.fillStyle = P.mato3; c.beginPath(); c.arc(0, m - 6, 44, 0, TAU); c.fill();
-    c.fillStyle = P.azul2; c.beginPath(); c.moveTo(-50, m + 62); c.quadraticCurveTo(-40, m + 14, -24, m + 8); c.quadraticCurveTo(-28, m - 30, 0, m - 46); c.quadraticCurveTo(28, m - 30, 24, m + 8); c.quadraticCurveTo(40, m + 14, 50, m + 62); c.fill(); // capuz
-    c.fillStyle = P.painel; c.beginPath(); c.moveTo(0, m - 28); c.quadraticCurveTo(20, m - 14, 13, m + 14); c.lineTo(0, m + 30); c.lineTo(-13, m + 14); c.quadraticCurveTo(-20, m - 14, 0, m - 28); c.fill(); c.fillStyle = P.pedra; c.beginPath(); c.moveTo(0, m + 28); c.lineTo(-10, m + 10); c.lineTo(-7, m - 4); c.lineTo(7, m - 4); c.lineTo(10, m + 10); c.fill(); traco(azul, 4, [[-11, m - 3], [-3, m + 1]], [[11, m - 3], [3, m + 1]]);
-    for (const e of [-1, 1]) { c.fillStyle = ouro; c.beginPath(); c.moveTo(e * 26, m - 44); c.quadraticCurveTo(e * 58, m - 6, e * 20, m + 42); c.quadraticCurveTo(e * 40, m - 4, e * 26, m - 44); c.fill(); } // lâminas
-    c.restore();
-    // nome
-    c.font = '100px Cinzel'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.letterSpacing = '4px'; const w = c.measureText('PENTAKILL!').width, q = 604 / w; c.save(); c.scale(q, 74 / 70); const g = c.createLinearGradient(0, -70, 0, 0); g.addColorStop(0, P.ouro); g.addColorStop(.5, P === TINTA ? P.ouro : '#e9b94a'); g.addColorStop(1, P === TINTA ? P.ouro : '#b98a2c'); c.fillStyle = g; c.fillText('PENTAKILL!', -w / 2 + 2, 35);
-    const b = fx(t, 6.5, 7.3); if (b > 0 && b < 1) { const x = -w * .7 + b * w * 1.4, h = c.createLinearGradient(x - 60, 0, x + 60, 26); h.addColorStop(0, 'rgba(255,255,255,0)'); h.addColorStop(.5, P === TINTA ? '#14cdf0' : '#fffbe6'); h.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = h; c.fillText('PENTAKILL!', -w / 2 + 2, 35); } c.restore(); // brilho que corre pelas letras
+    const abre = lim((t - 6.12) / .35), w = 300 * (1 - (1 - abre) ** 3); c.fillStyle = P.painel; c.fillRect(-w, -62, w * 2, 124); c.fillStyle = P.ouro; c.fillRect(-w, -66, w * 2, 6); c.fillRect(-w, 60, w * 2, 6);
+    c.font = '104px Anton'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.letterSpacing = '6px'; c.fillStyle = P.ouro; c.fillText('LIMPOU!', 3, 8);
+    for (const e of [-1, 1]) { c.fillStyle = P.eu; c.beginPath(); for (const [x, y] of [[238, -44], [206, 8], [230, 8], [214, 46], [266, -12], [240, -12], [262, -44]]) c.lineTo(e * x, y); c.fill(); }
   }
   let cv, arv;
   function desenhar(t, tinta) {

@@ -1,4 +1,3 @@
 Fontes usadas pelo pacote, todas com licença SIL Open Font License 1.1 (https://openfontlicense.org), reduzidas aos caracteres necessários:
 - Anton (Vernon Adams)
 - Archivo, nas larguras usadas aqui como ArqLar e ArqTxt (Omnibus-Type)
-- Cinzel (The Cinzel Project Authors, https://github.com/NDISCOVER/Cinzel)
