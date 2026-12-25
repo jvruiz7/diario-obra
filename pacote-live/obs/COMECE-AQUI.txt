@@ -27,6 +27,22 @@ AVISOS (uma vez)
 CÂMERA
    Se a sua não aparecer: dois cliques na fonte "Câmera" e escolha.
 
+REACT
+   Na cena React, dois cliques em "Janela do react" e escolha a janela do vídeo.
+   Se ficar preta, ligue o olho da "Tela inteira (reserva)" e escolha o monitor.
+
+
+MUDAR AS COISAS DE LUGAR
+------------------------
+   Clique na peça, na imagem do OBS, e arraste. Pelos cantos, muda o tamanho.
+   Câmera, chat, título, personagem, link, música e avisos são peças soltas.
+   A câmera anda junto com a moldura dela, e o chat com a caixa dele.
+   Errou? Ctrl+Z desfaz. Não quer mais mexer sem querer? Clique no cadeado da
+   peça, na lista de Fontes. O fundo e a captura já vêm trancados.
+   Não quer uma peça? Desligue o olho dela.
+   O personagem foi desenhado encostado na beirada da tela: se puxar para o
+   meio, aparece o corte.
+
 
 ANTES DA PRIMEIRA LIVE
 ----------------------
@@ -40,8 +56,9 @@ ANTES DA PRIMEIRA LIVE
 
    O chat da cena Conversa é do pacote e lê o chat da Kick sozinho. Escreva algo
    no seu chat para ver. O que a moderação apaga na Kick some da tela também.
-   Já usava o pacote e quer só as novidades (chat novo e cartão do Spotify)?
-   Feche o OBS e dê dois cliques em ATUALIZAR. O resto das cenas fica como está.
+   Já usava o pacote e quer só as novidades (peças soltas, cena React, chat novo e
+   cartão do Spotify)? Feche o OBS e dê dois cliques em ATUALIZAR. O que você
+   criou no OBS fica como está.
    Trocou o arquivo chat.html? Clique com o botão direito na fonte "Chat A" ou
    "Chat B" > Propriedades > Atualizar cache da página atual.
 
@@ -58,4 +75,4 @@ ANTES DA PRIMEIRA LIVE
 AS CENAS
 --------
    A = preto e ciano    B = quarto à noite
-   Começa, Jogo, Conversa, Voltamos, Valeu, Offline
+   Começa, Jogo, Conversa, React, Voltamos, Valeu, Offline

@@ -11,11 +11,16 @@ const LIVE = (() => {
   const acaso = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const tela = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+  // ---- peças: a mesma cena desenhada em partes (fundo, figura, titulo, link...), para cada uma ser uma fonte solta no OBS. null = tudo junto
+  let peca = null, molde; const vai = p => !peca || peca === p;
+
   // ---- grão de papel: quatro quadros que se alternam
   let graos;
   function grao(c, t, k) {
     if (!graos) graos = [3, 11, 29, 47].map(s => { const g = tela(960, 540), x = g.getContext('2d'), d = x.createImageData(960, 540), r = acaso(s * 7919); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = d.data[i + 1] = d.data[i + 2] = v > .5 ? 255 : 0; d.data[i + 3] = Math.abs(v - .5) * 40; } x.putImageData(d, 0, 0); return g; });
-    c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = k; c.drawImage(graos[Math.floor(t * 8 + 1e-6) % 4], 0, 0, L, A); c.restore();
+    let g = graos[Math.floor(t * 8 + 1e-6) % 4];
+    if (peca && peca !== 'fundo') { if (!molde) molde = tela(L, A); const x = molde.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(g, 0, 0, L, A); x.globalCompositeOperation = 'destination-in'; x.drawImage(c.canvas, 0, 0); g = molde; }
+    c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = k; c.drawImage(g, 0, 0, L, A); c.restore();
   }
 
   // ---- personagem: o desenho dobra de leve em volta de juntas. Quatro texturas: olhos abertos ou fechados, luz fraca ou forte.
@@ -80,17 +85,17 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
   // ---- A: pôster impresso
   function poster(c, t, chave, { larg = 930, ay = 1.62, x: X = 80, faixa: F = 800, figura }) {
     const [a, b] = textos[chave], m = medir(c, a, 'Anton', larg, ay), n = m.l.length, Y = 80, base = Y + m.h, [sx, sy] = tremor(n, t);
-    c.fillStyle = COR.preto; c.fillRect(0, 0, L, A);
+    if (vai('fundo')) { c.fillStyle = COR.preto; c.fillRect(0, 0, L, A); }
     const YT = base + 76, HT = 132, bate = IMPACTO(n - 1), abre = t < SAI + .1 ? 1 : t < SAI + .4 ? 1 - entra(fx(t, SAI + .1, SAI + .4)) : mola(fx(t, bate, bate + .7), 1.6, 6);
     c.save(); c.translate(sx * .5, sy * .5);
-    if (abre > .01) { c.fillStyle = COR.ciano; c.fillRect(X, YT, F * abre, HT); c.save(); c.beginPath(); c.rect(X, YT, F * abre, HT); c.clip(); const mb = medir(c, b, 'ArqLar', F - 64, .92), yb = YT + (HT + mb.h) / 2 + (/[ÁÉÍÓÚÃÕÂÊÔ]/.test(b) ? 7 : 0); mb.l.forEach((_, i) => { const v = toque(mod(t - 1.7 - i * .09, DUR)); letra(c, mb, i, X + 32, yb - 14 * v, COR.preto); }); c.restore(); }
-    figura(c, t); c.restore();
+    if (abre > .01 && vai('titulo')) { c.fillStyle = COR.ciano; c.fillRect(X, YT, F * abre, HT); c.save(); c.beginPath(); c.rect(X, YT, F * abre, HT); c.clip(); const mb = medir(c, b, 'ArqLar', F - 64, .92), yb = YT + (HT + mb.h) / 2 + (/[ÁÉÍÓÚÃÕÂÊÔ]/.test(b) ? 7 : 0); mb.l.forEach((_, i) => { const v = toque(mod(t - 1.7 - i * .09, DUR)); letra(c, mb, i, X + 32, yb - 14 * v, COR.preto); }); c.restore(); }
+    if (vai('figura')) figura(c, t); c.restore();
     c.save(); c.translate(sx, sy);
-    for (let i = 0; i < n; i++) { const s = entra(fx(t, SAI + i * .05, SAI + .32 + i * .05)), q = fx(t, ENTRA + i * passo, ENTRA + i * passo + .20), d = t - IMPACTO(i), v = onda(t, i, n); let y = base - Math.max(0, v) * 16, ex = 1, ey = 1 + .085 * v;
+    if (vai('titulo')) for (let i = 0; i < n; i++) { const s = entra(fx(t, SAI + i * .05, SAI + .32 + i * .05)), q = fx(t, ENTRA + i * passo, ENTRA + i * passo + .20), d = t - IMPACTO(i), v = onda(t, i, n); let y = base - Math.max(0, v) * 16, ex = 1, ey = 1 + .085 * v;
       if (s >= 1 && q <= 0) continue; if (s > 0 && q <= 0) ey = 1 - s; else if (q > 0 && q < 1) { y = base - (1 - entra(q)) * 640; ey = 1.14; ex = .94; } else if (d > 0 && d < .7) { const z = Math.exp(-d * 9) * Math.cos(d * 24); ey = 1 - .28 * z; ex = 1 + .07 * z; }
       const quente = d > -.2 && d < .30 ? 1 : lim(v * 1.2); if (quente > .02) { c.globalAlpha = .4; letra(c, m, i, X - 10 * quente, y + 10 * quente, COR.ciano, ex, ey); c.globalAlpha = 1; }
       letra(c, m, i, X, y, misto(COR.branco, COR.ciano, d > -.2 && d < .30 ? 1 - fx(d, .1, .30) : v * 1.2), ex, ey); }
-    c.restore(); canal(c, 'ArqLar', X, 996, 41, COR.branco, true); if (chave !== 'banner') grao(c, t, .55);
+    c.restore(); if (vai('link')) canal(c, 'ArqLar', X, 996, 41, COR.branco, true); if (chave !== 'banner') grao(c, t, .55);
   }
 
   // ---- B: quarto à noite. As letras apagam, piscam e acendem uma por uma.
@@ -101,10 +106,11 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
   let po;
   function noite(c, t, chave, { larg = 800, x: X = 90, linha = true, escuro = false, figura, foco = [1230, 700] }) {
     const [a, b] = textos[chave], I = escuro ? .10 + .05 * Math.sin(t / DUR * TAU * 2) : brilho(t), m = medir(c, a, 'ArqLar', larg), m2 = medir(c, b, 'ArqLar', larg), n = m.l.length, base = 110 + m.h, base2 = base + 50 + m2.h, yb = base2 + 62;
-    c.fillStyle = '#050910'; c.fillRect(0, 0, L, A); { const k = (escuro ? .34 : .62) + .42 * I, g = c.createRadialGradient(foco[0], foco[1], 30, foco[0], foco[1] - 100, 1150); g.addColorStop(0, `rgba(70,220,255,${lim(.95 * k)})`); g.addColorStop(.16, `rgba(24,165,215,${lim(.70 * k)})`); g.addColorStop(.45, `rgba(12,84,124,${.50 * k})`); g.addColorStop(1, 'rgba(5,9,16,0)'); c.fillStyle = g; c.fillRect(0, 0, L, A); }
+    if (vai('fundo')) { c.fillStyle = '#050910'; c.fillRect(0, 0, L, A); const k = (escuro ? .34 : .62) + .42 * I, g = c.createRadialGradient(foco[0], foco[1], 30, foco[0], foco[1] - 100, 1150); g.addColorStop(0, `rgba(70,220,255,${lim(.95 * k)})`); g.addColorStop(.16, `rgba(24,165,215,${lim(.70 * k)})`); g.addColorStop(.45, `rgba(12,84,124,${.50 * k})`); g.addColorStop(1, 'rgba(5,9,16,0)'); c.fillStyle = g; c.fillRect(0, 0, L, A); }
     if (!po) { const r = acaso(77); po = Array.from({ length: 46 }, () => [r() * 1500 + 300, r() * 900, r() * 2 + .8, r(), 1 + Math.floor(r() * 2), r() * 60 + 20]); }
-    for (const [x, y, r, p, v, amp] of po) { const q = mod(t / DUR * v + p, 1), yy = mod(y - q * 260, 1000), k = Math.sin(q * Math.PI) ** 2 * lim(1 - Math.hypot(x - foco[0], yy - foco[1]) / 850) * (.35 + .5 * I); if (k > .01) { c.fillStyle = `rgba(170,240,255,${k})`; c.beginPath(); c.arc(x + Math.sin(q * TAU + p * 9) * amp, yy, r, 0, 7); c.fill(); } }
-    figura(c, t);
+    if (vai('fundo')) for (const [x, y, r, p, v, amp] of po) { const q = mod(t / DUR * v + p, 1), yy = mod(y - q * 260, 1000), k = Math.sin(q * Math.PI) ** 2 * lim(1 - Math.hypot(x - foco[0], yy - foco[1]) / 850) * (.35 + .5 * I); if (k > .01) { c.fillStyle = `rgba(170,240,255,${k})`; c.beginPath(); c.arc(x + Math.sin(q * TAU + p * 9) * amp, yy, r, 0, 7); c.fill(); } }
+    if (vai('figura')) figura(c, t);
+    if (vai('titulo')) {
     const est = m.l.map((_, i) => { const v = onda(t, i, n); return { v, luz: escuro ? defeito(t, i) : acesa(t, i), y: base - 12 * v, ey: 1 + .10 * v }; }), k2 = escuro || t < SAI ? 1 : t < ENTRA + .9 ? .25 : .25 + .75 * sai(fx(t, ENTRA + .9, ENTRA + 1.3)), v2 = m2.l.map((_, i) => toque(mod(t - 1.7 - i * .09, DUR)));
     bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, borrado.width, borrado.height); bx.setTransform(.25, 0, 0, .25, 0, 0);
     est.forEach((s, i) => { if (s.luz > .02) { bx.globalAlpha = lim(s.luz > 1 ? .3 + (s.luz - 1) * .9 : s.luz * .3 + lim(s.v) * .6); letra(bx, m, i, X, s.y, '#2fd3fb', 1, s.ey); } }); v2.forEach((v, i) => { bx.globalAlpha = k2 * (.2 + .6 * lim(v)); letra(bx, m2, i, X, base2 - 9 * v, '#2fd3fb'); }); bx.globalAlpha = 1;
@@ -112,7 +118,8 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
     est.forEach((s, i) => { if (s.luz < .98) letra(c, m, i, X, s.y, '#12384a', 1, s.ey); if (s.luz > .02) { c.globalAlpha = lim(s.luz); letra(c, m, i, X, s.y, misto('#ffffff', '#8cecff', s.v), 1, s.ey); c.globalAlpha = 1; } });
     c.globalAlpha = k2; v2.forEach((v, i) => letra(c, m2, i, X, base2 - 9 * v, misto(COR.luz, '#ffffff', v))); c.globalAlpha = 1;
     if (linha) { const cheio = t < SAI ? .30 + .70 * suave(fx(t, 0, SAI)) : t < ENTRA ? 1 : t < ENTRA + .5 ? 1 - entra(fx(t, ENTRA, ENTRA + .5)) : .30 * suave(fx(t, ENTRA + .5, DUR)); c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(X, yb, larg, 8); c.fillStyle = COR.luz; c.fillRect(X, yb, larg * cheio, 8); }
-    canal(c, 'ArqTxt', X, 1004, 50, '#dff6ff'); grao(c, t, .5);
+    }
+    if (vai('link')) canal(c, 'ArqTxt', X, 1004, 50, '#dff6ff'); grao(c, t, .5);
   }
 
   // ---- o desenho encosta na direita com uma sobra que esconde o corte do original
@@ -140,20 +147,27 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
     for (const k of [0, .5]) { c.setLineDash([per * .09, per * .91]); c.lineDashOffset = -mod(t / DUR + k, 1) * per; c.shadowColor = '#aef3ff'; c.shadowBlur = 18; c.strokeStyle = '#ffffff'; c.lineWidth = g * 1.15; c.strokeRect(x, y, w, h); } c.restore(); }
   function moldura(c, t, est, x, y, w, h, { tarja = 62, buraco = true } = {}) {
     if (est === 'a') { const d = 22, pul = 3 * Math.sin(t / DUR * TAU * 2); c.fillStyle = COR.ciano; c.fillRect(x - 10 + d + pul, y - 10 + d + pul, w + 20, h + 20 + tarja); pontos(c, x + w + 10, y - 10 + d, d - 3, h + 20 + tarja, 9, (a, b) => 1 + 3.4 * (.5 + .5 * Math.sin((b / 210 - t / DUR * 4) * TAU)), COR.preto); c.fillStyle = COR.preto; c.fillRect(x - 10, y - 10, w + 20, h + 20 + tarja); c.fillStyle = COR.branco; for (const [a, b, p, q] of [[x - 10, y - 10, 64, 6], [x - 10, y - 10, 6, 64], [x + w + 10 - 64, y - 10, 64, 6], [x + w + 4, y - 10, 6, 64]]) c.fillRect(a, b, p, q);
-      c.fillStyle = COR.ciano; c.fillRect(x - 10, y + h + 10, 12 + 6 * (1 + Math.sin(t / DUR * TAU * 4)), tarja); letreiro(c, t, x + 14, y + h + 6, w - 14, tarja, COR.branco, COR.ciano); }
-    else { c.fillStyle = 'rgba(4,10,18,.94)'; c.fillRect(x - 8, y - 8, w + 16, h + 16 + tarja); neon(c, x - 8, y - 8, w + 16, h + 16 + tarja, t); c.fillStyle = 'rgba(53,214,251,.55)'; c.fillRect(x, y + h + 4, w, 2); letreiro(c, t, x, y + h + 6, w, tarja, '#eafaff', COR.luz); }
+      c.fillStyle = COR.ciano; c.fillRect(x - 10, y + h + 10, 12 + 6 * (1 + Math.sin(t / DUR * TAU * 4)), tarja); if (tarja) letreiro(c, t, x + 14, y + h + 6, w - 14, tarja, COR.branco, COR.ciano); }
+    else { c.fillStyle = 'rgba(4,10,18,.94)'; c.fillRect(x - 8, y - 8, w + 16, h + 16 + tarja); neon(c, x - 8, y - 8, w + 16, h + 16 + tarja, t); if (tarja) { c.fillStyle = 'rgba(53,214,251,.55)'; c.fillRect(x, y + h + 4, w, 2); letreiro(c, t, x, y + h + 6, w, tarja, '#eafaff', COR.luz); } }
     if (buraco) c.clearRect(x, y, w, h);
   }
 
-  // ---- conversa: câmera grande e coluna do chat
-  function conversa(c, t, est) {
-    const X = 70, Y = 172, W = 1296, H = 729, CX = 1424, CW = 426, CY = 172, CH = 791;
+  // ---- conversa: fundo com desenho leve, título no alto, câmera grande e coluna do chat
+  function fundoCalmo(c, t, est) {
     if (est === 'a') { c.fillStyle = COR.preto; c.fillRect(0, 0, L, A); pontos(c, 0, 0, L, A, 26, (a, b) => 5.6 * lim((Math.sin((a / 760 + b / 900 - t / DUR) * TAU) * .5 + .5) * (Math.hypot(a - 1500, b - 200) / 900 - .15) * lim((b - 150) / 160)), 'rgba(20,205,240,.34)'); }
     else { c.fillStyle = '#050910'; c.fillRect(0, 0, L, A); for (const [x, y, r, k] of [[700 + 60 * Math.sin(t / DUR * TAU), 520, 1050, .5], [1600, 900 + 40 * Math.cos(t / DUR * TAU), 700, .34]]) { const g = c.createRadialGradient(x, y, 40, x, y, r); g.addColorStop(0, `rgba(24,150,200,${k})`); g.addColorStop(1, 'rgba(5,9,16,0)'); c.fillStyle = g; c.fillRect(0, 0, L, A); } }
-    const titulo = (txt, x, larg, f, ay) => { const m = medir(c, txt, f, larg, ay), base = 128; m.l.forEach((_, i) => { const v = onda(t, i, m.l.length); if (est === 'b') { c.save(); c.shadowColor = `rgba(47,211,251,${.35 + .6 * lim(v)})`; c.shadowBlur = 26; letra(c, m, i, x, base - 9 * v, misto('#ffffff', '#8cecff', v), 1, 1 + .1 * v); c.restore(); } else { if (v > .05) { c.globalAlpha = .4; letra(c, m, i, x - 6 * v, base - 8 * v + 6 * v, COR.ciano, 1, 1 + .1 * v); c.globalAlpha = 1; } letra(c, m, i, x, base - 8 * v, misto(COR.branco, COR.ciano, v * 1.2), 1, 1 + .1 * v); } }); };
-    if (est === 'a') { titulo(textos.conversa, X - 10, 430, 'Anton', 1); titulo(textos.chat, CX - 10, 176, 'Anton', 1); c.fillStyle = COR.ciano; c.fillRect(CX - 10 + 14, CY - 10 + 14, CW + 20, CH + 20); c.fillStyle = COR.preto; c.fillRect(CX - 10, CY - 10, CW + 20, CH + 20); c.strokeStyle = COR.branco; c.lineWidth = 4; c.strokeRect(CX - 8, CY - 8, CW + 16, CH + 16); }
-    else { titulo(textos.conversa, X - 8, 560, 'ArqLar', 1); titulo(textos.chat, CX - 8, 230, 'ArqLar', 1); c.fillStyle = 'rgba(3,9,16,.82)'; c.fillRect(CX - 8, CY - 8, CW + 16, CH + 16); neon(c, CX - 8, CY - 8, CW + 16, CH + 16, mod(t + 2, DUR), 4, .7); }
-    moldura(c, t, est, X, Y, W, H, { tarja: 62 }); grao(c, t, .4); c.clearRect(X, Y, W, H);
+  }
+  function titulo(c, t, est, txt, x, larg) { const m = medir(c, txt, est === 'a' ? 'Anton' : 'ArqLar', larg), base = 128; m.l.forEach((_, i) => { const v = onda(t, i, m.l.length); if (est === 'b') { c.save(); c.shadowColor = `rgba(47,211,251,${.35 + .6 * lim(v)})`; c.shadowBlur = 26; letra(c, m, i, x, base - 9 * v, misto('#ffffff', '#8cecff', v), 1, 1 + .1 * v); c.restore(); } else { if (v > .05) { c.globalAlpha = .4; letra(c, m, i, x - 6 * v, base - 8 * v + 6 * v, COR.ciano, 1, 1 + .1 * v); c.globalAlpha = 1; } letra(c, m, i, x, base - 8 * v, misto(COR.branco, COR.ciano, v * 1.2), 1, 1 + .1 * v); } }); }
+  function caixaChat(c, t, est, CX, CY, CW, CH) {
+    if (est === 'a') { c.fillStyle = COR.ciano; c.fillRect(CX - 10 + 14, CY - 10 + 14, CW + 20, CH + 20); c.fillStyle = COR.preto; c.fillRect(CX - 10, CY - 10, CW + 20, CH + 20); c.strokeStyle = COR.branco; c.lineWidth = 4; c.strokeRect(CX - 8, CY - 8, CW + 16, CH + 16); }
+    else { c.fillStyle = 'rgba(3,9,16,.82)'; c.fillRect(CX - 8, CY - 8, CW + 16, CH + 16); neon(c, CX - 8, CY - 8, CW + 16, CH + 16, mod(t + 2, DUR), 4, .7); }
+  }
+  function conversa(c, t, est) {
+    const X = 70, Y = 172, W = 1296, H = 729, CX = 1424, a = est === 'a', d = a ? 10 : 8;
+    if (vai('fundo')) fundoCalmo(c, t, est);
+    if (vai('titulo')) titulo(c, t, est, textos.conversa, X - d, a ? 430 : 560);
+    if (vai('chat')) { titulo(c, t, est, textos.chat, CX - d, a ? 176 : 230); caixaChat(c, t, est, CX, 172, 426, 791); }
+    if (vai('camera')) moldura(c, t, est, X, Y, W, H); grao(c, t, .4); if (!peca || peca === 'camera') c.clearRect(X, Y, W, H);
   }
 
   // ---- avisos em glitch, só letras. A faixa de baixo fica livre para o nome que o programa de avisos escreve.
@@ -210,6 +224,10 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
     cenas[e + '_jogo'] = { dur: DUR, alfa: true, desenhar: (c, t) => moldura(c, t, e, 44, 700, 480, 270) };
     cenas[e + '_camera'] = { dur: DUR, alfa: true, larg: 900, alt: 640, desenhar: (c, t) => moldura(c, t, e, 50, 50, 784, 441, { tarja: 68 }) };
     cenas[e + '_conversa'] = { dur: DUR, alfa: true, desenhar: (c, t) => conversa(c, t, e) };
+    // as mesmas cenas em peças soltas; o recorte de cada uma está em obs/pecas.json
+    for (const [n, ps] of [['comeca', 'fundo figura titulo link'], ['voltamos', 'fundo figura titulo link'], ['valeu', 'fundo figura titulo link'], ['offline', 'fundo figura titulo link'], ['conversa', 'fundo titulo camera chat']])
+      for (const p of ps.split(' ')) cenas[`${e}_${n}_${p}`] = { dur: DUR, alfa: p !== 'fundo', desenhar: (c, t) => { peca = p; try { cenas[`${e}_${n}`].desenhar(c, t); } finally { peca = null; } } };
+    cenas[e + '_moldura'] = { dur: DUR, alfa: true, larg: 576, alt: 436, desenhar: (c, t) => moldura(c, t, e, 48, 48, 480, 270) };
     for (const k of ['seguidor', 'inscrito', 'doacao', 'raid']) cenas[`${e}_${k}`] = { dur: AVISO.dur, alfa: true, umaVez: true, larg: AVISO.w, alt: AVISO.h, desenhar: (c, t) => aviso(c, t, k, e) };
     cenas[e + '_transicao'] = { dur: 1.7, alfa: true, umaVez: true, desenhar: (c, t) => transicao(c, t, e) };
     textos.paineis.forEach((p, i) => cenas[`${e}_painel${i + 1}`] = { dur: 1, parada: true, larg: PAINEL.w, alt: PAINEL.h, desenhar: c => painel(c, e, textos.paineis[i]) });

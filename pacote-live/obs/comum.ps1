@@ -38,7 +38,7 @@ function Pega($o, [string[]]$caminho) {
 }
 function Aplica($p) {
     $t = $p.txt
-    foreach ($x in ($p.trocas | Sort-Object -Property { $_[0].i } -Descending)) { $t = $t.Substring(0, $x[0].i) + $x[1] + $t.Substring($x[0].f) }
+    foreach ($x in @($p.trocas | Sort-Object -Property { $_[0].i } -Descending)) { $t = $t.Substring(0, $x[0].i) + $x[1] + $t.Substring($x[0].f) }
     [void]($t | ConvertFrom-Json)   # se algo saiu errado, para aqui, antes de gravar
     $t
 }
@@ -47,7 +47,7 @@ function Aberto { [bool](Get-Process $Processo -ErrorAction SilentlyContinue) }
 function Colecoes($planeja) {
     if (-not (Test-Path -LiteralPath $dir)) { return }
     foreach ($x in (Get-ChildItem -LiteralPath $dir -Filter '*.json' | Where-Object { $_.Extension -eq '.json' })) {
-        try { $p = & $planeja $x.FullName; if ($p.achou) { $p } } catch { Diz "Pulei $($x.Name): não consegui ler esse arquivo de cenas." 'Yellow' }
+        try { $p = & $planeja $x.FullName; if ($p.achou) { $p } } catch { Diz "Pulei $($x.Name): não consegui ler esse arquivo de cenas. ($($_.Exception.Message))" 'Yellow'; if ($Teste) { Diz $_.ScriptStackTrace } }
     }
 }
 # para mudar as cenas o OBS precisa estar fechado, senão ele grava por cima ao sair

@@ -11,4 +11,4 @@ if not exist "%~dp0obs\comum.ps1" (
 )
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0obs\instalar-chat.ps1" -Junto
 if errorlevel 1 exit /b 1
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0obs\instalar-musica.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0obs\instalar-cenas.ps1"

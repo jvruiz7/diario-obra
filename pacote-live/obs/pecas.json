@@ -1,0 +1,34 @@
+{
+ "A": {
+  "comeca-personagem": [792, 272, 1128, 808],
+  "comeca-titulo": [62, 0, 954, 722],
+  "comeca-link": [76, 958, 530, 46],
+  "voltamos-personagem": [928, 90, 992, 990],
+  "voltamos-titulo": [62, 0, 1004, 678],
+  "valeu-personagem": [0, 90, 992, 990],
+  "valeu-titulo": [1018, 0, 830, 770],
+  "valeu-link": [1032, 958, 530, 46],
+  "offline-personagem": [792, 62, 1128, 1018],
+  "offline-titulo": [62, 0, 954, 786],
+  "conversa-titulo": [54, 8, 442, 128],
+  "conversa-camera": [54, 156, 1354, 850],
+  "conversa-chat": [1408, 22, 472, 972],
+  "jogo-moldura": [0, 0, 576, 436]
+ },
+ "B": {
+  "comeca-personagem": [672, 184, 1248, 896],
+  "comeca-titulo": [0, 0, 968, 428],
+  "comeca-link": [86, 960, 388, 60],
+  "voltamos-personagem": [898, 52, 1022, 1028],
+  "voltamos-titulo": [0, 0, 1040, 422],
+  "valeu-personagem": [0, 52, 1022, 1028],
+  "valeu-titulo": [968, 8, 952, 420],
+  "valeu-link": [1046, 960, 388, 60],
+  "offline-personagem": [672, 0, 1248, 1080],
+  "offline-titulo": [24, 0, 958, 400],
+  "conversa-titulo": [34, 28, 618, 130],
+  "conversa-camera": [24, 126, 1388, 882],
+  "conversa-chat": [1384, 38, 506, 966],
+  "jogo-moldura": [0, 0, 576, 436]
+ }
+}
