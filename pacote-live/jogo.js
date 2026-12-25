@@ -71,5 +71,7 @@ const JOGO = (() => {
     { const a = fx(t, 6.12, 6.30), z = fx(t, 7.72, 7.94); if (a > 0 && z < 1) { c.save(); c.globalAlpha = a * (1 - z); cx(0, 0, W, H, 'rgba(2,6,10,.72)'); c.translate(W / 2, 186); const k = 1 + .55 * (1 - a) ** 2; c.scale(k, k); letreiro(c, t, P); c.restore(); } }
     const f = clarao(t); if (f > .5) { c.globalAlpha = (f - .5) * .55; cx(0, 0, W, H, tinta ? '#f2f5f6' : '#c9f8ff'); c.globalAlpha = 1; } return cv;
   }
-  return { desenhar, clarao, W, H };
+  // cor da luz que a tela joga no rosto: ciano, dourada durante o letreiro
+  const tom = t => { const o = fx(t, 6.2, 6.5) * (1 - fx(t, 7.7, 7.95)); return [.92 + .22 * o, 1, 1.04 - .20 * o]; };
+  return { desenhar, clarao, tom, W, H };
 })();

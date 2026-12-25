@@ -18,6 +18,7 @@ const LIVE = (() => {
   }
 
   // ---- personagem: o desenho dobra de leve em volta de juntas. Quatro texturas: olhos abertos ou fechados, luz fraca ou forte.
+  const visor = () => api.tela || JOGO;
   const bonecos = {};
   const VS = `#version 300 es
 in vec2 a;out vec2 v;void main(){v=a*.5+.5;v.y=1.-v.y;gl_Position=vec4(a,0,1);}`;
@@ -42,7 +43,7 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
     b.juntas.forEach((j, i) => { const f = TAU * (t / DUR * j.voltas + (j.fase || 0)), s = Math.sin(f), n = (j.bate ? Math.max(0, s) ** 2 : s) * animo; J.set([j.c[0], j.c[1], j.r[0], j.r[1]], i * 4); P.set(j.eixo || j.c, i * 2); M.set([(j.gira || 0) * n, (j.dx || 0) * n, (j.dy || 0) * n, (j.cresce || 0) * n], i * 4); });
     const g = b.g; g.uniform4fv(b.uJ, J); g.uniform4fv(b.uM, M); g.uniform2fv(b.uP, P); g.uniform3fv(b.uL, luz); g.uniform1f(b.uB, PISCA.some(p => t >= p && t < p + .13) ? 1 : 0); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 3);
     const e = alt / b.h; c.save(); c.imageSmoothingQuality = 'high'; c.drawImage(b.cv, x - b.folga * e, y - b.folga * e, b.cv.width * e, b.cv.height * e);
-    if (b.monitor) { const { tela: q, livre } = b.monitor, [o, d] = [q[2], q[3]], bx = q[1], m = .014; c.translate(x, y); c.scale(e, e); c.beginPath(); livre.forEach(p => c.lineTo(...p)); c.clip(); c.transform((d[0] - o[0]) / JOGO.W, (d[1] - o[1]) / JOGO.W, (bx[0] - o[0]) / JOGO.H, (bx[1] - o[1]) / JOGO.H, o[0], o[1]); c.drawImage(JOGO.desenhar(t, tinta), JOGO.W * m, JOGO.H * m, JOGO.W * (1 - 2 * m), JOGO.H * (1 - 2 * m)); }
+    if (b.monitor) { const { tela: q, livre } = b.monitor, [o, d] = [q[2], q[3]], bx = q[1], m = .014; c.translate(x, y); c.scale(e, e); c.beginPath(); livre.forEach(p => c.lineTo(...p)); c.clip(); c.transform((d[0] - o[0]) / visor().W, (d[1] - o[1]) / visor().W, (bx[0] - o[0]) / visor().H, (bx[1] - o[1]) / visor().H, o[0], o[1]); c.drawImage(visor().desenhar(t, tinta), visor().W * m, visor().H * m, visor().W * (1 - 2 * m), visor().H * (1 - 2 * m)); }
     c.restore();
   }
 
@@ -65,8 +66,8 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
   const onda = (t, i, n) => [[.35, 1.5], [6.55, .8]].reduce((s, [ini, d]) => { const v = toque(mod(t - ini - i * d / n, DUR)); return Math.abs(v) > Math.abs(s) ? v : s; }, 0);
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), misto = (a, b, k) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * lim(k))).join()})`; };
 
-  // ---- luz do notebook: acompanha a partida que está na tela
-  const clima = t => .50 + .13 * Math.sin(t / DUR * TAU * 3) + .08 * Math.sin(t / DUR * TAU * 8 + 1), brilho = t => lim(clima(t) + JOGO.clarao(t) * .75, .2, 1.2);
+  // ---- luz do notebook: acompanha o que está na tela. LIVE.tela troca a partida por outra coisa com as mesmas funções.
+  const clima = t => .50 + .13 * Math.sin(t / DUR * TAU * 3) + .08 * Math.sin(t / DUR * TAU * 8 + 1), brilho = t => lim(clima(t) + visor().clarao(t) * .75, .2, 1.2);
 
   const SAI = 3.75, ENTRA = 4.35, passo = .10, IMPACTO = i => ENTRA + i * passo + .20; // no meio do laço as letras saem e voltam batendo
   function tremor(n, t) { let x = 0, y = 0; for (let i = 0; i < n; i++) { const d = t - IMPACTO(i); if (d > 0 && d < .5) { const e = Math.exp(-d * 13) * 9; y += e * Math.cos(d * 60); x += e * .5 * Math.sin(d * 47 + i); } } return [x, y]; }
@@ -111,10 +112,10 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
   const lugar = (nome, h, dy) => { const b = bonecos[nome]; return [L + h * .032 - h * b.w / b.h, A - h + dy, h / b.h]; };
   function mesaA(c, t) { if (!bonecos.tinta) return; const h = 985, [x, y] = lugar('tinta', h, 6), k = Math.round(brilho(Math.floor(t * 15 + 1e-6) / 15) * 5) / 5; boneco(c, 'tinta', x, y, h, t, { luz: Array(3).fill(lim((k - .38) * 1.7)), tinta: true }); }
   function mesaB(c, t) {
-    if (!bonecos.noite) return; const h = 1090, [x, y, e] = lugar('noite', h, 16), I = brilho(t), q = bonecos.noite.monitor.tela.map(p => [x + p[0] * e, y + p[1] * e]), f = JOGO.clarao(t), ouro = fx(t, 6.2, 6.5) * (1 - fx(t, 7.7, 7.95)), k = lim((I - .28) * 1.5, .05, 1.25);
+    if (!bonecos.noite) return; const h = 1090, [x, y, e] = lugar('noite', h, 16), I = brilho(t), q = bonecos.noite.monitor.tela.map(p => [x + p[0] * e, y + p[1] * e]), f = visor().clarao(t), [vr, vg, vb] = visor().tom(t), k = lim((I - .28) * 1.5, .05, 1.25);
     // facho: sai da tela e abre até o rosto
     c.save(); c.globalCompositeOperation = 'lighter'; c.filter = 'blur(60px)'; const g = c.createLinearGradient(q[3][0] - 60, 0, q[3][0] + 430, 0); g.addColorStop(0, `rgba(150,240,255,${.50 * k})`); g.addColorStop(.5, `rgba(60,200,245,${.20 * k})`); g.addColorStop(1, 'rgba(40,180,235,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(...q[3]); c.lineTo(q[3][0] + 470, q[3][1] - 110); c.lineTo(q[3][0] + 470, q[0][1] + 40); c.lineTo(...q[0]); c.fill(); c.restore();
-    boneco(c, 'noite', x, y, h, t, { luz: [k * (.92 + .22 * ouro), k, k * (1.04 - .20 * ouro)] });
+    boneco(c, 'noite', x, y, h, t, { luz: [k * vr, k * vg, k * vb] });
     c.save(); c.globalCompositeOperation = 'lighter'; c.filter = 'blur(34px)'; c.globalAlpha = lim(.16 + .30 * f); c.fillStyle = '#5fdcff'; c.beginPath(); q.forEach(p => c.lineTo(...p)); c.fill(); c.restore();
   }
   const cenas = {
@@ -122,5 +123,6 @@ vec2 u=q/tam;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}vec4 a=mix(tex
     b_comeca: { dur: DUR, desenhar: (c, t) => noite(c, t, 'comeca', { figura: mesaB }) }
   };
   function desenhar(c, nome, t) { const s = cenas[nome]; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, s.larg || L, s.alt || A); s.desenhar(c, mod(t, s.dur)); }
-  return { COR, textos, cenas, carregar, desenhar, bonecos, brilho };
+  const api = { COR, textos, cenas, carregar, desenhar, bonecos, brilho, tela: null };
+  return api;
 })();
