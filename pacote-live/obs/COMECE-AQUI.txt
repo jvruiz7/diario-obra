@@ -31,7 +31,8 @@ CÂMERA
 ANTES DA PRIMEIRA LIVE
 ----------------------
    Clique em "Iniciar gravação", troque de cena, fale um pouco e veja o vídeo.
-   O som da transição sai para quem assiste, mas não toca no seu fone.
+   O som da transição toca no seu fone e chega na live junto com o som do
+   computador. Se deixar "Som do computador" mudo no OBS, ele não sai na live.
 
    O jogo não apareceu? Deixe ele em tela cheia ou sem bordas. Se não resolver,
    ligue o olho da fonte "Tela inteira (reserva)" e escolha o monitor do jogo.

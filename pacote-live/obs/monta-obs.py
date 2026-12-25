@@ -79,8 +79,9 @@ def colecao(canal, nome):
     mic = fonte('Microfone', 'wasapi_input_capture', dict(device_id='default'), filters=[
         fonte('Tirar o ruído', 'noise_suppress_filter_v2', dict(method='rnnoise'), mixers=0),
         fonte('Limitador', 'limiter_filter', dict(threshold=-3.0, release_time=60), mixers=0)])
+    # 1 = só monitorar: toca no fone e entra na live pela captura do som do computador; com 2 sairia dobrado
     trans = [dict(name=f'Glitch {v}', id='obs_stinger_transition', settings=dict(path=f'@@PASTA@@/{v}/transicao/transicao.webm',
-                  tp_type=0, transition_point=700, audio_monitoring=0, audio_fade_style=1, hw_decode=False, preload=True)) for v in 'AB']
+                  tp_type=0, transition_point=700, audio_monitoring=1, audio_fade_style=1, hw_decode=False, preload=True)) for v in 'AB']
     return dict(name=nome, current_scene=ordem[0]['name'], current_program_scene=ordem[0]['name'], scene_order=ordem, sources=fontes, groups=[],
                 DesktopAudioDevice1=fonte('Som do computador', 'wasapi_output_capture', dict(device_id='default')), AuxAudioDevice1=mic,
                 transitions=trans, current_transition='Glitch A', transition_duration=300, quick_transitions=[], saved_projectors=[],
