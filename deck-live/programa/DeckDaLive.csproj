@@ -13,7 +13,7 @@
     <Product>Deck da Live</Product>
     <AssemblyTitle>Deck da Live</AssemblyTitle>
     <Description>Painel de botões no tablet para o OBS</Description>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <EnableDefaultItems>false</EnableDefaultItems>
     <DebugType>none</DebugType>
@@ -28,7 +28,7 @@
     <EmbeddedResource Include="../deck/icone.ico" LogicalName="icone.ico" />
     <EmbeddedResource Include="../deck/sons/*.wav" LogicalName="sons/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../LICENCAS.txt" LogicalName="LICENCAS.txt" />
-    <Reference Include="System.Windows.Forms;System.Drawing" />
+    <Reference Include="System.Windows.Forms;System.Drawing;System.IO.Compression;System.IO.Compression.FileSystem" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>

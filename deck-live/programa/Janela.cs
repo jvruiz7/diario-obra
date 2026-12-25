@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Linq;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -45,7 +46,7 @@ namespace DeckDaLive
         }
         void Pinta()
         {
-            BackColor = !Enabled ? Cor.Linha : forte ? Cor.Ciano : Cor.Peca; ForeColor = forte && Enabled ? Cor.Fundo : Cor.Tinta;
+            BackColor = !Enabled ? Cor.Lado : forte ? Cor.Ciano : Cor.Peca; ForeColor = forte && Enabled ? Cor.Fundo : Cor.Tinta;
             FlatAppearance.MouseOverBackColor = forte ? Cor.CianoClaro : Cor.Linha; FlatAppearance.MouseDownBackColor = FlatAppearance.MouseOverBackColor;
         }
         protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Pinta(); }
@@ -54,7 +55,9 @@ namespace DeckDaLive
         protected override bool ShowFocusCues => false;
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e); if (!foco) return;
+            base.OnPaint(e);
+            if (!Enabled) { e.Graphics.Clear(BackColor); TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Cor.Fraca, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix); return; }   // o cinza do Windows some no fundo escuro
+            if (!foco) return;
             using (var p = new Pen(forte ? Cor.Fundo : Cor.Ciano, 2)) e.Graphics.DrawRectangle(p, 3, 3, Width - 7, Height - 7);
         }
     }
@@ -91,15 +94,102 @@ namespace DeckDaLive
         protected override void OnPaint(PaintEventArgs a) { a.Graphics.SmoothingMode = SmoothingMode.AntiAlias; using (var b = new SolidBrush(cor)) a.Graphics.FillEllipse(b, 2 * e, 6 * e, 11 * e, 11 * e); }
     }
 
+    // o ajuste do OBS e a página dos outros sites, por cima do lado direito da janela
+    class AjustePainel : Panel
+    {
+        readonly float e; readonly Font forte, normal; readonly Action<bool> trava; readonly Action<string> abre; readonly Panel um, dois;
+        readonly Label titulo, achei, texto, aviso, conta, avisoDois; readonly Botao vai, sites, volta, fecha, guarda; readonly TextBox[] caixas = new TextBox[4];
+        AjusteObs.Pc pc; bool aberto = true, trabalhando, feito;
+        public bool Segredo => Visible && dois.Visible;   // chaves de live na tela
+        int P(double v) => (int)Math.Round(v * e);
+
+        public AjustePainel(float e, Font forte, Font normal, Font medio, Action<bool> trava, Action<string> abre)
+        {
+            this.e = e; this.forte = forte; this.normal = normal; this.trava = trava; this.abre = abre; BackColor = Cor.Fundo; int x = P(32), l = P(432), m = P(210);
+            um = new Panel { Dock = DockStyle.Fill }; dois = new Panel { Dock = DockStyle.Fill, Visible = false }; Controls.AddRange(new Control[] { um, dois });
+            Label L(Panel p, int y, int h, Font f, Color c, string t = "") { var o = new Label { Bounds = new Rectangle(x, P(y), l, P(h)), Font = f, ForeColor = c, UseMnemonic = false, Text = t }; p.Controls.Add(o); return o; }
+            Botao B(Panel p, string t, bool f, int bx, int y, int w, int h, EventHandler a) { var o = new Botao(t, f, f ? forte : normal, a) { Bounds = new Rectangle(bx, P(y), w, P(h)) }; p.Controls.Add(o); return o; }
+
+            titulo = L(um, 4, 24, forte, Cor.Tinta); achei = L(um, 30, 22, normal, Cor.Ciano); texto = L(um, 60, 222, medio, Cor.Tinta); aviso = L(um, 284, 38, normal, Cor.Amarelo);
+            vai = B(um, "Ajustar agora", true, x, 324, l, 44, (s, a) => Ajusta()); sites = B(um, "Transmitir em mais de um site", false, x, 376, l, 36, (s, a) => AbreSites());
+            volta = B(um, "Voltar como era", false, x, 420, m, 36, (s, a) => VoltaTudo()); fecha = B(um, "Fechar", false, x + P(222), 420, m, 36, (s, a) => Visible = false);
+
+            L(dois, 4, 24, forte, Cor.Tinta, "Transmitir em mais de um site"); L(dois, 32, 44, normal, Cor.Fraca, "A placa faz o vídeo uma vez e manda para todos, junto com a live principal. Preencha só os que usar.");
+            string[] nomes = { "Chave da Twitch", "Chave do YouTube", "Outro site: endereço (rtmp://...)", "Outro site: chave" }, onde = { "https://dashboard.twitch.tv/settings/stream", "https://www.youtube.com/live_dashboard" };
+            for (int i = 0; i < 4; i++)
+            {
+                int y = 84 + i * 52; string link = i < 2 ? onde[i] : null; L(dois, y, 20, normal, Cor.Tinta, nomes[i]);
+                caixas[i] = new TextBox { Bounds = new Rectangle(x, P(y + 21), link == null ? l : l - P(122), P(26)), Font = normal, BackColor = Cor.Peca, ForeColor = Cor.Tinta, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = i != 2, AccessibleName = nomes[i], MaxLength = 400 };
+                caixas[i].TextChanged += (s, a) => Conta(); dois.Controls.Add(caixas[i]); if (link != null) B(dois, "Pegar a chave", false, x + l - P(112), y + 20, P(112), 28, (s, a) => abre(link));
+            }
+            conta = L(dois, 296, 40, normal, Cor.Fraca); avisoDois = L(dois, 336, 38, normal, Cor.Amarelo);
+            guarda = B(dois, "Guardar", true, x, 376, l, 40, (s, a) => Guarda()); B(dois, "Voltar", false, x, 424, l, 34, (s, a) => { foreach (var c in caixas) c.Text = ""; dois.Visible = false; um.Visible = true; Mostra(); sites.Focus(); });
+        }
+
+        public async void Abre()
+        {
+            if (trabalhando) return; feito = false; pc = null; dois.Visible = false; um.Visible = true; Visible = true; BringToFront(); Mostra(); fecha.Focus();
+            try { pc = await Task.Run(() => AjusteObs.Olha()); } catch (Exception x) { pc = new AjusteObs.Pc { Falta = "Não consegui ler as configurações do OBS: " + x.Message }; }
+            Mostra(); if (vai.Enabled) vai.Focus();
+        }
+        public void Passo(bool obsAberto) { if (aberto == obsAberto) return; aberto = obsAberto; if (Visible) Mostra(); }
+
+        void Mostra()
+        {
+            bool ha = AjusteObs.TemVolta, pode = pc != null && pc.Falta == null && !aberto && !trabalhando;
+            titulo.Text = feito ? "Pronto. Agora a parte do jogo" : "Ajustar o OBS para jogar e transmitir"; achei.Text = pc == null || pc.Falta != null ? "" : pc.Placa.Replace("NVIDIA ", "") + ", OBS " + pc.Versao + ", perfil " + pc.Perfil;
+            texto.Text = pc == null ? "Olhando o OBS e a placa de vídeo…" : pc.Falta != null ? pc.Falta : feito
+                ? "1  Use o notebook na tomada, com a saída de ar livre.\n\n2  Nas opções do jogo, limite os quadros por segundo (FPS) a 60. É o que mais evita travar: sobra placa para a live.\n\n3  O jogo é pesado e ainda trava? No OBS, menu Perfil, escolha “" + pc.Perfil + AjusteObs.Pesado + "”. A live sai em 720p, mais leve."
+                : "•  Live em 1080p, 60 quadros, feita por uma parte da placa que quase não pesa no jogo.\n\n•  Um segundo perfil no OBS, “jogo pesado”, em 720p, para quando um jogo travar.\n\n•  " + (pc.Admin ? "O OBS passa na frente do jogo na placa. Por isso o Windows vai pedir permissão quando ele abrir: clique em Sim." : "O OBS usa sempre a placa NVIDIA.") + "\n\n•  A gravação escondida do Xbox fica desligada.";
+            bool espera = pc != null && pc.Falta == null && aberto && !feito; aviso.ForeColor = espera ? Cor.Amarelo : Cor.Fraca; aviso.Text = espera ? "Feche o OBS para continuar. Se estiver em live, termine antes." : pc != null && pc.Falta == null && !feito ? "Cenas, som e chave da live não mudam." : "";
+            vai.Visible = !feito; vai.Enabled = pode; vai.Text = trabalhando ? "Ajustando…" : ha ? "Ajustar de novo" : "Ajustar agora"; volta.Enabled = !aberto && !trabalhando && (ha || AjusteObs.TemSites);
+            sites.Enabled = pc != null && pc.Falta == null && !trabalhando; fecha.Enabled = !trabalhando; guarda.Enabled = !aberto && !trabalhando; guarda.Text = trabalhando ? "Guardando…" : "Guardar"; if (dois.Visible && aberto) DizDois("Feche o OBS para guardar. Se estiver em live, termine antes."); else if (avisoDois.Text.StartsWith("Feche o OBS")) avisoDois.Text = "";
+        }
+        void Diz(string t) { aviso.ForeColor = Cor.Amarelo; aviso.Text = t; }
+        async Task<string> Faz(Func<string> f)   // fora da janela, para ela não congelar
+        {
+            trabalhando = true; trava(true); Mostra(); string r = await Task.Run(() => { try { return Ajustes.ObsAberto() ? "O OBS abriu. Feche e tente de novo." : f(); } catch (Exception x) { return "Não deu certo: " + x.Message; } });
+            trabalhando = false; trava(false); return r;
+        }
+        async void Ajusta()
+        {
+            var p = pc; bool nova = !AjusteObs.TemVolta; string r = await Faz(() => { try { AjusteObs.Aplica(p); return null; } catch { if (nova && AjusteObs.TemVolta) AjusteObs.Volta(); throw; } });
+            feito = r == null; Mostra(); if (r != null) Diz(r); else sites.Focus();
+        }
+        async void VoltaTudo()
+        {
+            if (MessageBox.Show(this, "Voltar o OBS como era antes do ajuste" + (AjusteObs.TemSites ? " e tirar os outros sites?" : "?"), "Voltar como era", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            string r = await Faz(() => { if (AjusteObs.TemSites) AjusteObs.TiraSites(); if (AjusteObs.TemVolta) AjusteObs.Volta(); return null; }); feito = false; Mostra(); Diz(r ?? "Pronto: o OBS voltou como era.");
+        }
+
+        // ---- outros sites
+        void AbreSites()
+        {
+            AjusteObs.Site[] s; try { s = AjusteObs.Sites(pc); } catch (Exception x) { Diz("Não consegui ler os sites: " + x.Message); return; }
+            caixas[0].Text = s[0].Chave; caixas[1].Text = s[1].Chave; caixas[2].Text = s[2].Servidor; caixas[3].Text = s[2].Chave; avisoDois.Text = ""; um.Visible = false; dois.Visible = true; trava(false); Mostra(); Conta(); caixas[0].Focus();
+        }
+        void DizDois(string t, bool bom = false) { avisoDois.ForeColor = bom ? Cor.Verde : Cor.Amarelo; avisoDois.Text = t; }
+        void Conta() { int n = 1 + new[] { 0, 1, 3 }.Count(i => caixas[i].Text.Trim() != ""); conta.Text = n == 1 ? "Só a live principal: a internet precisa de uns 8 Mbps de envio (upload)." : n + " sites ao mesmo tempo: a internet precisa de uns " + n * 8 + " Mbps de envio (upload). Se for menos, use menos sites."; }
+        async void Guarda()
+        {
+            string[] v = caixas.Select(c => c.Text.Trim()).ToArray();
+            if (new[] { 0, 1, 3 }.Any(i => v[i].Contains(" ") || v[i].Contains("://"))) { DizDois("Uma das chaves parece errada: chave não tem espaço nem endereço."); return; }
+            if ((v[2] == "") != (v[3] == "")) { DizDois("No outro site, preencha o endereço e a chave."); return; }
+            if (v[2] != "" && !v[2].StartsWith("rtmp://") && !v[2].StartsWith("rtmps://")) { DizDois("O endereço do outro site começa com rtmp:// ou rtmps://"); return; }
+            var p = pc; string r = await Faz(() => { var s = AjusteObs.Sites(p); s[0].Chave = v[0]; s[1].Chave = v[1]; s[2].Servidor = v[2]; s[2].Chave = v[3]; return AjusteObs.GuardaSites(p, s); });
+            Mostra(); if (r != null) DizDois(r); else DizDois(v[0] + v[1] + v[3] == "" ? "Guardado. A live vai só para o site principal." : "Guardado. Ao começar a live no OBS, os outros sites entram junto.", true);
+        }
+    }
+
     class Janela : Form
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
         [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
 
         readonly float e; readonly Font normal, forte, grande, codigo;
-        readonly Panel lado, primeira; readonly PictureBox qr; readonly Label endereco, dica; readonly Botao mostra, outro, prepara, depois, editar, sons, desfaz;
+        readonly Panel lado, primeira; readonly PictureBox qr; readonly Label endereco, dica; readonly Botao mostra, outro, prepara, depois, editar, afina, sons, desfaz;
         readonly Situacao obs, tablet, rede; readonly NotifyIcon bandeja; readonly System.Windows.Forms.Timer relogio = new System.Windows.Forms.Timer { Interval = 700 };
-        readonly RegisteredWaitHandle espera;
+        readonly RegisteredWaitHandle espera; readonly AjustePainel painel;
 
         Servidor srv; string chave; string[] ips = new string[0]; int qual, batida, fechado; string desenhado = "";
         bool preparado, comecou, qrVisivel, veio, liberada = true, ocupada, sair, avisouBandeja, portaPresa;
@@ -113,16 +203,16 @@ namespace DeckDaLive
             Ajustes.PoeSons(); chave = Ajustes.Chave(); preparado = Ajustes.Preparado; veio = Ajustes.TabletVeio; qrVisivel = !veio; Ajustes.AcertaAtalho();
 
             normal = F(14); forte = F(16, FontStyle.Bold); grande = F(30, FontStyle.Bold); codigo = F(19, FontStyle.Bold);
-            AutoScaleMode = AutoScaleMode.None; ClientSize = new Size(P(800), P(500)); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            AutoScaleMode = AutoScaleMode.None; ClientSize = new Size(P(800), P(544)); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             Text = Ajustes.Nome; BackColor = Cor.Fundo; ForeColor = Cor.Tinta; Font = normal; DoubleBuffered = true; Icon = new Icon(new MemoryStream(Ajustes.Recurso("icone.ico")));
 
             // ---- à esquerda: como o tablet entra
-            lado = new Panel { Bounds = new Rectangle(0, 0, P(308), P(500)), BackColor = Cor.Lado };
+            lado = new Panel { Bounds = new Rectangle(0, 0, P(308), P(544)), BackColor = Cor.Lado };
             qr = new PictureBox { Bounds = new Rectangle(P(28), P(28), P(252), P(252)), BackColor = Cor.Peca, AccessibleName = "QR code para abrir o deck no tablet" }; qr.Paint += PintaQr;
             dica = new Label { Bounds = new Rectangle(P(25), P(292), P(258), P(40)), ForeColor = Cor.Fraca, UseMnemonic = false };
             endereco = new Label { Bounds = new Rectangle(P(24), P(334), P(256), P(58)), Font = codigo, UseMnemonic = false };
-            mostra = new Botao("", false, normal, (s, a) => { qrVisivel = !qrVisivel; Desenha(); }) { Bounds = new Rectangle(P(28), P(438), P(252), P(36)) };
-            outro = new Botao("Não abriu? Outro endereço", false, normal, (s, a) => { qual++; Desenha(); }) { Bounds = new Rectangle(P(28), P(396), P(252), P(36)), Visible = false };
+            mostra = new Botao("", false, normal, (s, a) => { qrVisivel = !qrVisivel; Desenha(); }) { Bounds = new Rectangle(P(28), P(482), P(252), P(36)) };
+            outro = new Botao("Não abriu? Outro endereço", false, normal, (s, a) => { qual++; Desenha(); }) { Bounds = new Rectangle(P(28), P(438), P(252), P(36)), Visible = false };
             lado.Controls.AddRange(new Control[] { qr, dica, endereco, outro, mostra });
 
             // ---- à direita: a situação de cada parte
@@ -132,11 +222,12 @@ namespace DeckDaLive
             tablet = new Situacao("Tablet", e, forte, normal) { Bounds = new Rectangle(x, P(172), l, P(80)) };
             rede = new Situacao("Este computador", e, forte, normal) { Bounds = new Rectangle(x, P(258), l, P(80)) };
             editar = new Botao("Editar os botões", true, forte, (s, a) => Abre("http://localhost:" + Ajustes.Porta + "/#editar")) { Bounds = new Rectangle(x, P(358), l, P(48)) };
-            sons = new Botao("Pôr meus sons", false, normal, (s, a) => { Ajustes.PoeSons(); Abre(Ajustes.Sons); }) { Bounds = new Rectangle(x, P(438), P(210), P(36)) };
-            desfaz = new Botao("Desfazer tudo", false, normal, (s, a) => Desfazer()) { Bounds = new Rectangle(x + P(222), P(438), P(210), P(36)) };
+            afina = new Botao("Ajustar o OBS para jogar e transmitir", false, normal, (s, a) => painel.Abre()) { Bounds = new Rectangle(x, P(418), l, P(44)) };
+            sons = new Botao("Pôr meus sons", false, normal, (s, a) => { Ajustes.PoeSons(); Abre(Ajustes.Sons); }) { Bounds = new Rectangle(x, P(482), P(210), P(36)) };
+            desfaz = new Botao("Desfazer tudo", false, normal, (s, a) => Desfazer()) { Bounds = new Rectangle(x + P(222), P(482), P(210), P(36)) };
 
             // ---- primeira vez: explica e espera um clique
-            primeira = new Panel { Bounds = new Rectangle(P(308), P(74), P(492), P(426)), BackColor = Cor.Fundo };
+            primeira = new Panel { Bounds = new Rectangle(P(308), P(74), P(492), P(470)), BackColor = Cor.Fundo };
             int py = P(4); void Linha(string n, string s, int alto) { if (n != "") primeira.Controls.Add(new Label { Bounds = new Rectangle(P(32), py, P(24), P(22)), Font = forte, ForeColor = Cor.Ciano, Text = n }); primeira.Controls.Add(new Label { Bounds = new Rectangle(P(n == "" ? 32 : 58), py, P(n == "" ? 432 : 406), P(alto)), Font = F2, UseMnemonic = false, Text = s }); py += P(alto + 10); }
             Linha("", "Primeira vez neste computador. Com um clique eu:", 24);
             Linha("1", "Ligo a conexão do OBS, protegida por senha.", 24);
@@ -146,7 +237,8 @@ namespace DeckDaLive
             prepara = new Botao("Preparar este computador", true, forte, (s, a) => Preparar()) { Bounds = new Rectangle(P(32), P(258), l, P(52)) };
             depois = new Botao("Agora não", false, normal, (s, a) => { comecou = true; primeira.Visible = false; editar.Focus(); Passo(); }) { Bounds = new Rectangle(P(32), P(322), l, P(36)) };
             primeira.Controls.AddRange(new Control[] { prepara, depois }); primeira.Visible = !preparado; comecou = preparado;
-            Controls.AddRange(new Control[] { primeira, lado, nome, obs, tablet, rede, editar, sons, desfaz }); primeira.BringToFront();
+            painel = new AjustePainel(e, forte, normal, F2, v => { ocupada = v; desenhado = ""; Desenha(); }, Abre) { Bounds = new Rectangle(P(308), P(74), P(492), P(470)), Visible = false }; painel.VisibleChanged += (s, a) => { desenhado = ""; Desenha(); if (!painel.Visible) afina.Focus(); };
+            Controls.AddRange(new Control[] { primeira, painel, lado, nome, obs, tablet, rede, editar, afina, sons, desfaz }); primeira.BringToFront();
 
             var menu = new ContextMenuStrip(); menu.Items.Add("Abrir janela", null, (s, a) => Mostra()); menu.Items.Add("Editar os botões", null, (s, a) => editar.PerformClick()); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Fechar o deck", null, (s, a) => { sair = true; Close(); });
             bandeja = new NotifyIcon { Icon = Icon, Text = Ajustes.Nome, ContextMenuStrip = menu, Visible = true }; bandeja.MouseClick += (s, a) => { if (a.Button == MouseButtons.Left) Mostra(); }; bandeja.BalloonTipClicked += (s, a) => Mostra();
@@ -179,8 +271,8 @@ namespace DeckDaLive
             fechado = Ajustes.ObsAberto() ? 0 : fechado + 1;
             string estado = srv != null && srv.ObsLigado ? "ligado" : Ajustes.EstadoObs();
             // o OBS grava as configurações ao sair, então espera ele fechar de vez
-            if (preparado && estado == "desligado" && fechado >= 3) try { if (Ajustes.MudaObs(true)) estado = Ajustes.EstadoObs(); } catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { }
-            DizObs(estado); DizTablet(); DizRede(); Desenha();
+            if (preparado && !ocupada && estado == "desligado" && fechado >= 3) try { if (Ajustes.MudaObs(true)) estado = Ajustes.EstadoObs(); } catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { }
+            DizObs(estado); DizTablet(); DizRede(); Desenha(); painel.Passo(fechado < 2);
         }
         void Liga()
         {
@@ -227,7 +319,7 @@ namespace DeckDaLive
         async void Desfazer()
         {
             if (ocupada) return;
-            if (MessageBox.Show(this, "Desligar a conexão do OBS, fechar a porta e tirar o atalho?\n\nSeus botões e sons continuam guardados.", "Desfazer tudo", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, "Desligar a conexão do OBS, voltar o OBS como era antes do ajuste, tirar os outros sites, fechar a porta e tirar o atalho?\n\nSeus botões e sons continuam guardados.", "Desfazer tudo", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             if (Ajustes.ObsAberto()) { MessageBox.Show(this, "Feche o OBS primeiro. Com ele aberto, a mudança não fica.", "Desfazer tudo"); return; }
             ocupada = true; relogio.Stop(); srv?.Desliga(); string r = await Task.Run(() => { try { return Ajustes.Desfaz(); } catch (Exception x) { return "Parei no meio: " + x.Message; } });
             MessageBox.Show(this, r + "\nPara apagar também o programa, jogue o arquivo Deck da Live fora.\nSeus botões estão em " + Ajustes.Dados, "Desfazer tudo"); sair = true; Close();
@@ -237,10 +329,10 @@ namespace DeckDaLive
         string Ip => ips.Length == 0 ? null : ips[qual % ips.Length];
         void Desenha()
         {
-            bool da = srv != null && Ip != null; string agora = comecou + "|" + da + "|" + qrVisivel + "|" + Ip + "|" + ips.Length + "|" + veio; if (agora == desenhado) return; desenhado = agora;
+            bool da = srv != null && Ip != null; string agora = comecou + "|" + da + "|" + qrVisivel + "|" + Ip + "|" + ips.Length + "|" + veio + "|" + painel.Segredo; if (agora == desenhado) return; desenhado = agora;
             bool ve = da && qrVisivel; endereco.Text = ve ? Ip + ":" + Ajustes.Porta + "\n" + chave : ""; outro.Visible = ve && ips.Length > 1; mostra.Visible = da; mostra.Text = qrVisivel ? "Esconder o QR code" : "Mostrar o QR code";
             dica.Text = ve ? "Sem câmera? Digite no navegador do tablet este endereço e o código:" : ""; qr.BackColor = ve ? Color.White : Cor.Peca; qr.Invalidate();
-            try { SetWindowDisplayAffinity(Handle, ve ? 0x11u : 0u); } catch { }   // com o código à vista, a janela não sai na captura de tela do OBS
+            try { SetWindowDisplayAffinity(Handle, ve || painel.Segredo ? 0x11u : 0u); } catch { }   // com o código ou as chaves à vista, a janela não sai na captura de tela do OBS
         }
         void PintaQr(object o, PaintEventArgs a)
         {

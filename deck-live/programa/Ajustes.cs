@@ -18,7 +18,7 @@ namespace DeckDaLive
         public static readonly string Dados = Path.Combine(Especial(Environment.SpecialFolder.LocalApplicationData), "DeckDaLive");
         public static readonly string Sons = Path.Combine(Dados, "sons");
         public static readonly string Videos = Especial(Environment.SpecialFolder.MyVideos);
-        static readonly string PastaObs = Path.Combine(Especial(Environment.SpecialFolder.ApplicationData), "obs-studio");
+        public static readonly string PastaObs = Path.Combine(Especial(Environment.SpecialFolder.ApplicationData), "obs-studio");
         public static readonly string ObsJson = Path.Combine(PastaObs, "plugin_config", "obs-websocket", "config.json"), ObsIni = Path.Combine(PastaObs, "global.ini");
         public static readonly string Exe = Assembly.GetExecutingAssembly().Location;
         static readonly UTF8Encoding SemBom = new UTF8Encoding(false);
@@ -128,6 +128,8 @@ namespace DeckDaLive
         public static string Desfaz()
         {
             string s = "";
+            if (AjusteObs.TemSites) { AjusteObs.TiraSites(); s += "Outros sites tirados do OBS.\n"; }
+            if (AjusteObs.TemVolta) { AjusteObs.Volta(); s += "OBS como era antes do ajuste.\n"; }
             if (EstadoObs() == "ligado" && MudaObs(false)) s += "Conexão do OBS desligada.\n";
             s += FechaPorta() ? "Porta fechada.\n" : "A porta continua liberada: faltou a permissão.\n";
             if (File.Exists(Atalho)) { File.Delete(Atalho); s += "Atalho removido.\n"; }
