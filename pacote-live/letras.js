@@ -49,14 +49,14 @@ const Letras = (() => {
     '-': g => [[[g.A, g.m], [g.D, g.m]]]
   };
   const ESTREITAS = 'I!.:', LARGAS = { M: 3.66, W: 3.66, T: 3.03, 1: 2.2 };
-  const larguraLetra = (l, e) => (l === ' ' ? 1.1 : ESTREITAS.includes(l) ? 1 : LARGAS[l] || LARG) * e;
+  const larguraLetra = (l, e, k = 1) => (l === ' ' ? 1.1 : ESTREITAS.includes(l) ? 1 : (LARGAS[l] || LARG) * k) * e; // k alarga a letra sem engrossar o traço
   const separa = txt => [...txt.toUpperCase().normalize('NFC')].map(c => { const [l, ac] = c.normalize('NFD'); return { l, ac }; });
-  function largura(txt, e) { const s = separa(txt); return s.reduce((w, { l }) => w + larguraLetra(l, e), 0) + VAO * e * Math.max(0, s.length - 1); }
+  function largura(txt, e, k) { const s = separa(txt); return s.reduce((w, { l }) => w + larguraLetra(l, e, k), 0) + VAO * e * Math.max(0, s.length - 1); }
   // Desenha com o canto superior esquerdo em (x, y). subir(i) desloca cada letra (0 = no lugar), para a animação.
-  function desenhar(c, txt, x, y, e, H, subir) {
+  function desenhar(c, txt, x, y, e, H, subir, k = 1) {
     c.save(); c.lineWidth = e; c.lineCap = 'butt'; c.lineJoin = 'miter'; c.strokeStyle = c.fillStyle;
     separa(txt).forEach(({ l, ac }, i) => {
-      const w = larguraLetra(l, e), acento = ac && ac !== '\u0327', dy = subir ? subir(i) * H : 0, T = y + (acento ? e * 1.25 : 0) + dy, B = y + H + dy - (ac === '\u0327' ? e * .95 : 0);
+      const w = larguraLetra(l, e, k), acento = ac && ac !== '\u0327', dy = subir ? subir(i) * H : 0, T = y + (acento ? e * 1.25 : 0) + dy, B = y + H + dy - (ac === '\u0327' ? e * .95 : 0);
       const g = { e, A: x, D: x + w, a: x + e / 2, d: x + w - e / 2, c: x + w / 2, T, B, t: T + e / 2, b: B - e / 2, r: e * .62, k: Math.min(e * 2.5, (B - T) * .17) };
       g.m = l === 'S' || l === 'P' || l === 'R' || l === 'Y' ? T + (B - T) * .4 : l === 'A' ? T + (B - T) * .37 : T + (B - T) * .46;
       const f = D[l] && D[l](g);
