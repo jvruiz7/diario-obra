@@ -15,6 +15,11 @@ AVISO, TAMANHO = (900, 360), .55  # tamanho do arquivo e quanto dele aparece na 
 # onde o aviso aparece em cada cena (canto de cima, à esquerda): nunca em cima de título, link ou rosto
 LUGAR = {'Começa': (66, 745), 'Jogo': (712, 20), 'Conversa': (470, 693), 'Voltamos': (66, 745), 'Valeu': (1021, 766)}
 
+# o cartão da música: canto e escala em cada cena, na versão A e na B; no jogo ele só aparece quando a música troca
+MUSICA = (520, 132)
+LUGAR_MUSICA = {'Começa': ((1384, 26, 1), (1384, 26, 1)), 'Jogo': ((34, 548, 1), (34, 548, 1)), 'Conversa': ((866, 16, 1), (866, 24, 1)),
+                'Voltamos': ((571, 786, .68), (56, 590, 1)), 'Valeu': ((1522, 786, .7), (1020, 620, 1))}
+
 
 def uid(nome):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, 'pacote-live/' + nome))
@@ -52,6 +57,8 @@ def colecao(canal, nome):
               private_settings=dict(mixer_hidden=True)),
         *[fonte(f'Chat {v}', 'browser_source', dict(is_local_file=True, local_file=f'@@PASTA@@/{v}/cenas/chat.html', width=426, height=791, css=''),
                 private_settings=dict(mixer_hidden=True)) for v in 'AB'],
+        *[fonte(f'Música {v}{extra}', 'browser_source', dict(is_local_file=True, local_file=f'@@PASTA@@/{v}/cenas/{arq}.html', width=MUSICA[0], height=MUSICA[1], css=''),
+                private_settings=dict(mixer_hidden=True)) for v in 'AB' for extra, arq in (('', 'musica'), (' (jogo)', 'musica-jogo'))],
         fonte('Avisos', 'browser_source', dict(url='about:blank', width=AVISO[0], height=AVISO[1], reroute_audio=True)),
     ]
     for v in 'AB':
@@ -68,6 +75,9 @@ def colecao(canal, nome):
                 pilha = [('Câmera', dict(x=70, y=172, larg=1296, alt=729, modo=3)), (camada, cheio), (f'Chat {v}', dict(x=1424, y=172))]
             else:
                 pilha = [(camada, cheio)]
+            if cena in LUGAR_MUSICA:
+                mx, my, me = LUGAR_MUSICA[cena]['AB'.index(v)]
+                pilha.append((f'Música {v}' + (' (jogo)' if cena == 'Jogo' else ''), dict(x=mx, y=my, escala=me)))
             if cena in LUGAR:
                 pilha.append(('Avisos', dict(x=LUGAR[cena][0], y=LUGAR[cena][1], escala=TAMANHO)))
             itens = [item(i + 1, n, **k) for i, (n, k) in enumerate(pilha)]

@@ -40,10 +40,16 @@ ANTES DA PRIMEIRA LIVE
 
    O chat da cena Conversa é do pacote e lê o chat da Kick sozinho. Escreva algo
    no seu chat para ver. O que a moderação apaga na Kick some da tela também.
-   Já usava o pacote e quer só o chat novo? Feche o OBS e dê dois cliques em
-   INSTALAR-CHAT. Ele troca o chat e deixa o resto das cenas como está.
+   Já usava o pacote e quer só as novidades (chat novo e cartão do Spotify)?
+   Feche o OBS e dê dois cliques em ATUALIZAR. O resto das cenas fica como está.
    Trocou o arquivo chat.html? Clique com o botão direito na fonte "Chat A" ou
    "Chat B" > Propriedades > Atualizar cache da página atual.
+
+   O cartão "Tocando agora" mostra a música do Spotify: use o programa do Spotify
+   no computador (não o site) e abra o OBS pelo atalho da área de trabalho, que
+   liga o leitor junto. Ele fica minimizado e fecha quando o OBS fecha.
+   No jogo o cartão aparece só quando a música troca; nas outras cenas, enquanto
+   toca. Não quer em alguma cena? Desligue o olho da fonte "Música".
 
    A live trava? Configurações > Saída: baixe de 6000 para 4500 kbps.
    Deu erro de codificador? No mesmo lugar, escolha x264.

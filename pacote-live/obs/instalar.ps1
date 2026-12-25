@@ -40,7 +40,7 @@ try {
     $Destino = (Resolve-Path -LiteralPath $Destino).ProviderPath
     if ($Destino -ne (Resolve-Path -LiteralPath $origem).ProviderPath) {
         Diz 'Copiando os vídeos...'
-        foreach ($p in 'A', 'B') { Copy-Item -LiteralPath (Join-Path $origem $p) -Destination $Destino -Recurse -Force }
+        foreach ($p in 'A', 'B', 'musica') { Copy-Item -LiteralPath (Join-Path $origem $p) -Destination $Destino -Recurse -Force }
         foreach ($t in 'LEIA-ME.txt', 'COMECE-AQUI.txt') { Copy-Item -LiteralPath (Join-Path $origem $t) -Destination $Destino -Force }
     }
     $pasta = $Destino.Replace('\', '/')
@@ -74,7 +74,7 @@ try {
         # já instalado: câmera, link dos avisos e o que mais foi ajustado ficam, a não ser que a pessoa peça
         $grava = (-not $Teste) -and ((Read-Host 'As cenas já estão no OBS. Refazer do zero? Perde a câmera e o link dos avisos (S/N)') -match '^[sS]')
     }
-    if ($grava) { Grava $arqCenas $txt } else { Diz 'Cenas mantidas como estavam. Para trocar só o chat, abra depois o INSTALAR-CHAT.' }
+    if ($grava) { Grava $arqCenas $txt } else { Diz 'Cenas mantidas como estavam. Para pôr só as novidades, abra depois o ATUALIZAR.' }
 
     # 5. perfil: 1080p, 60 quadros, 6000 kbps
     $dirPerfil = Join-Path $PastaObs ('basic/profiles/' + $perfil.Replace(' ', '_')); [void](New-Item -ItemType Directory -Force -Path $dirPerfil)
@@ -92,9 +92,7 @@ try {
     # 6. atalho que já abre o OBS nas cenas certas
     if (-not $Teste) {
         if (-not $Atalho) { $Atalho = Join-Path ([Environment]::GetFolderPath('Desktop')) "$colecao.lnk" }
-        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($Atalho)
-        $lnk.TargetPath = $Programa; $lnk.WorkingDirectory = Split-Path -Parent $Programa
-        $lnk.Arguments = "--collection `"$colecao`" --profile `"$perfil`""; $lnk.Save()
+        & { . (Join-Path $PSScriptRoot 'comum.ps1'); FazAtalho $Atalho $Programa $Destino }
     }
 
     Diz "`nPRONTO`n" 'Green'

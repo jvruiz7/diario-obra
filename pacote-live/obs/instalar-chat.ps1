@@ -1,46 +1,11 @@
 ﻿# Põe o chat novo no OBS. Procura o chat nas cenas do pacote e troca só ele; o resto das cenas fica igual, letra por letra.
 # Serve para quem tem o chat antigo da Kick, uma versão anterior deste chat ou apagou a fonte. -Teste e as pastas servem para conferir sem tocar no OBS.
-param([string]$PastaObs, [string]$Destino, [string]$Processo = 'obs64', [switch]$Teste)
+param([string]$PastaObs, [string]$Destino, [string]$Processo = 'obs64', [switch]$Junto, [switch]$Teste)
 $ErrorActionPreference = 'Stop'
 $canal = '@@CANAL@@'; $colecao = "Live $canal"
 $origem = Split-Path -Parent $PSScriptRoot
-$semBom = New-Object System.Text.UTF8Encoding($false)
-$hora = Get-Date -Format 'yyyyMMdd-HHmmss'
-function Diz($t, $cor = 'Gray') { Write-Host $t -ForegroundColor $cor }
-function Espera($t) { if (-not $Teste) { [void](Read-Host $t) } }
-function Texto($s) { '"' + ([string]$s).Replace('\', '\\').Replace('"', '\"') + '"' }
+. (Join-Path $PSScriptRoot 'comum.ps1')
 
-# leitor de JSON que guarda a posição de cada valor, para trocar só o pedaço certo do arquivo
-function Le($t) { $script:pec = @([regex]::Matches($t, '"(?:[^"\\]|\\.)*"|[{}\[\]:,]|[^\s{}\[\]:,"]+')); $script:n = 0; Valor }
-function Valor {
-    if ($script:n -ge $script:pec.Count) { throw 'arquivo de cenas incompleto' }
-    $p = $script:pec[$script:n]; $script:n++
-    $o = @{ i = $p.Index; f = $p.Index + $p.Length; v = $p.Value; m = $null; l = $null }
-    if ($p.Value -eq '{') {
-        $o.m = New-Object 'System.Collections.Generic.Dictionary[string,object]'
-        while ($script:pec[$script:n].Value -ne '}') {
-            if ($script:n -ge $script:pec.Count) { throw 'arquivo de cenas incompleto' }
-            if ($script:pec[$script:n].Value -eq ',') { $script:n++; continue }
-            $c = $script:pec[$script:n].Value.Trim('"'); $script:n += 2; $o.m[$c] = Valor
-        }
-        $o.f = $script:pec[$script:n].Index + 1; $script:n++
-    } elseif ($p.Value -eq '[') {
-        $o.l = New-Object System.Collections.ArrayList
-        while ($script:pec[$script:n].Value -ne ']') {
-            if ($script:n -ge $script:pec.Count) { throw 'arquivo de cenas incompleto' }
-            if ($script:pec[$script:n].Value -eq ',') { $script:n++; continue }
-            [void]$o.l.Add((Valor))
-        }
-        $o.f = $script:pec[$script:n].Index + 1; $script:n++
-    }
-    $o
-}
-function No($o, [string[]]$caminho) { foreach ($c in $caminho) { if (-not $o -or -not $o.m -or -not $o.m.ContainsKey($c)) { return $null }; $o = $o.m[$c] }; $o }
-function Pega($o, [string[]]$caminho) {
-    $x = No $o $caminho; if (-not $x) { return $null }
-    if ($x.v[0] -eq '"') { return ('{"v":' + $x.v + '}' | ConvertFrom-Json).v }
-    $x.v
-}
 function QualVersao($nome, $arq) { # a versão A ou B, pelo nome da fonte, da pasta ou pelo próprio arquivo antigo
     if ($arq -match '/([AB])/cenas/[^/]*$') { return $Matches[1].ToUpper() }
     if ($arq -match 'chat-([AB])[^/]*$') { return $Matches[1].ToUpper() }
@@ -110,47 +75,25 @@ function Planeja($arq) {
     if ($p.trocas.Count -gt 0) { foreach ($v in 'A', 'B') { $p.destinos["$($p.raiz)/$v/cenas/chat.html"] = $v }; $p.achou = $true }
     $p
 }
-function Aplica($p) {
-    $t = $p.txt
-    foreach ($x in ($p.trocas | Sort-Object -Property { $_[0].i } -Descending)) { $t = $t.Substring(0, $x[0].i) + $x[1] + $t.Substring($x[0].f) }
-    [void]($t | ConvertFrom-Json)   # se algo saiu errado, para aqui, antes de gravar
-    $t
-}
-function Aberto { [bool](Get-Process $Processo -ErrorAction SilentlyContinue) }
-
 try {
     Diz "`n  CHAT NOVO DA LIVE  -  kick.com/$canal`n" 'Cyan'
-    foreach ($v in 'A', 'B') { if (-not (Test-Path -LiteralPath (Join-Path $origem "$v/cenas/chat.html"))) { throw 'O chat não está aqui. Extraia o ZIP inteiro numa pasta e abra o INSTALAR-CHAT de dentro dela.' } }
+    foreach ($v in 'A', 'B') { if (-not (Test-Path -LiteralPath (Join-Path $origem "$v/cenas/chat.html"))) { throw 'O chat não está aqui. Extraia o ZIP inteiro numa pasta e abra o ATUALIZAR de dentro dela.' } }
     if (-not $PastaObs) { $PastaObs = Join-Path $env:APPDATA 'obs-studio' }
     if (-not $Destino) { $Destino = Join-Path ([Environment]::GetFolderPath('MyVideos')) $colecao }
     $pastaPadrao = $Destino.Replace('\', '/')
     $dir = Join-Path $PastaObs 'basic/scenes'
-    $olha = { @(if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Filter '*.json' | Where-Object { $_.Extension -eq '.json' } | ForEach-Object { $x = $_; try { Planeja $x.FullName } catch { Diz "Pulei $($x.Name): o OBS também não consegue ler esse arquivo." 'Yellow' } } | Where-Object { $_.achou } }) }
-
-    # 1. o que tem no OBS. Para mudar as cenas ele precisa estar fechado, senão grava por cima ao sair
-    $planos = @(& $olha)
-    $estavaAberto = Aberto
-    if (($planos | Where-Object { $_.trocas.Count -gt 0 }) -and $estavaAberto) {
-        if ($Teste) { Diz 'OBS aberto: não mudei nada.' 'Yellow'; exit 2 }
-        while (Aberto) { Diz 'O OBS está aberto. Se estiver em live, termine antes. Depois feche o OBS.' 'Yellow'; Espera 'Fechou? Aperte Enter' }
-        Start-Sleep -Seconds 1; $planos = @(& $olha); $estavaAberto = $false
-    }
+    # 1. o que tem no OBS
+    $planos = @(Colecoes ${function:Planeja}); $estavaAberto = Aberto
+    if (($planos | Where-Object { $_.trocas.Count -gt 0 }) -and $estavaAberto) { FechaObs; $planos = @(Colecoes ${function:Planeja}); $estavaAberto = $false }
 
     # 2. os arquivos do chat, guardando o antigo
     $destinos = @{}; foreach ($p in $planos) { foreach ($d in $p.destinos.Keys) { $destinos[$d] = $p.destinos[$d] } }
     if ($destinos.Count -eq 0) { foreach ($v in 'A', 'B') { $destinos["$pastaPadrao/$v/cenas/chat.html"] = $v } }
     $novasCenas = @{}; foreach ($p in $planos) { if ($p.trocas.Count -gt 0) { $novasCenas[$p.arq] = Aplica $p } }
-    foreach ($d in $destinos.Keys) {
-        $de = (Resolve-Path -LiteralPath (Join-Path $origem "$($destinos[$d])/cenas/chat.html")).ProviderPath
-        if (Test-Path -LiteralPath $d) {
-            if ((Get-FileHash -LiteralPath $d).Hash -eq (Get-FileHash -LiteralPath $de).Hash) { continue }
-            Copy-Item -LiteralPath $d -Destination "$d.antes-$hora"
-        } else { [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $d)) }
-        Copy-Item -LiteralPath $de -Destination $d -Force
-    }
+    foreach ($d in $destinos.Keys) { Copia (Join-Path $origem "$($destinos[$d])/cenas/chat.html") $d }
 
     # 3. as cenas, guardando uma cópia de antes
-    foreach ($a in $novasCenas.Keys) { Copy-Item -LiteralPath $a -Destination "$a.antes-$hora"; [IO.File]::WriteAllText($a, $novasCenas[$a], $semBom) }
+    GravaCenas $novasCenas
 
     if ($planos.Count -eq 0) {
         Diz 'Copiei o chat, mas não achei as cenas do pacote no OBS.' 'Yellow'
@@ -159,6 +102,7 @@ try {
         Diz 'Largura 426, altura 791.'
         Espera "`nAperte Enter para fechar"; exit 0
     }
+    if ($Junto) { Diz '  Chat novo: pronto.' 'Green'; if ($estavaAberto) { Diz '  (se o chat antigo continuar aparecendo, feche e abra o OBS)' }; exit 0 }
     Diz "PRONTO`n" 'Green'
     Diz '  O chat novo está nas cenas "A · Conversa" e "B · Conversa".'
     if ($novasCenas.Count -gt 0) { Diz "  Guardei uma cópia das cenas de antes em:`n  $dir" }
