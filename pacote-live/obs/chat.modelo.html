@@ -52,7 +52,7 @@ body{font:500 25px/1.28 Archivo,'Segoe UI',sans-serif;color:#f2f5f6;-webkit-font
 'use strict';
 const CANAL = '@@CANAL@@';
 const SALA = @@SALA@@;          // número da sala de chat; null = descobrir pelo nome do canal
-let CHAVE = '@@CHAVE@@';        // chave pública do chat da Kick; se ela trocar, o chat busca a nova sozinho
+const CHAVE = '@@CHAVE@@';      // chave pública do chat da Kick; se um dia ela trocar (erro 4001), é só pôr a nova aqui
 const MAXIMO = 14;              // mensagens guardadas na tela
 const CORES = ['#16cdf2', '#f2f5f6', '#5ff0c8', '#8db8ff', '#ffd84d', '#c9a2ff'];
 const lista = document.getElementById('lista'), vistas = new Set();
@@ -111,12 +111,6 @@ async function descobreSala() {
   const d = await pega(`https://kick.com/api/v2/channels/${encodeURIComponent(CANAL)}/chatroom`);
   localStorage.setItem('sala-' + CANAL, d.id); return d.id;
 }
-async function novaChave() { // a Kick troca essa chave de tempos em tempos
-  const achar = o => { for (const [k, v] of Object.entries(o || {})) { if (typeof v === 'string' && /^[0-9a-f]{20}$/.test(v)) return v; if (v && typeof v === 'object') { const r = achar(v); if (r) return r; } } };
-  const k = achar(await pega('https://web.kick.com/api/v1/realtime/connection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"provider":"pusher"}' }));
-  if (k) CHAVE = k;
-}
-
 let espera = 1000;
 async function liga() {
   let sala; try { sala = await descobreSala(); } catch (e) { console.warn('sala do chat:', e.message); return volta(); }
@@ -131,7 +125,7 @@ async function liga() {
     else if (m.event === 'pusher:error') console.warn('chat:', d);
     else evento(m.event || '', d || {});
   };
-  ws.onclose = async e => { clearTimeout(vivo); if (e.code >= 4000 && e.code < 4100) await novaChave().catch(x => console.warn('chave do chat:', x.message)); volta(); };
+  ws.onclose = e => { clearTimeout(vivo); if (e.code === 4001) espera = 30000; volta(); };
   // sinal de vida nas horas em que ninguém escreve
   const pulso = setInterval(() => ws.readyState === 1 ? ws.send('{"event":"pusher:ping","data":{}}') : ws.readyState > 1 && clearInterval(pulso), 60000);
 }
