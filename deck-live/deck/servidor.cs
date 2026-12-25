@@ -1,5 +1,5 @@
 // Servidor do Deck da Live: atende o tablet na rede e conversa com o OBS.
-// Compila com o C# 5 que ja vem no Windows (Add-Type do PowerShell 5.1), por isso nada de sintaxe nova.
+// Vai dentro do programa (pasta programa) e tambem compila com o C# 5 que ja vem no Windows (deck.ps1), por isso nada de sintaxe nova.
 // So ASCII aqui dentro: as mensagens para a pessoa ficam na tela.html e no deck.ps1.
 using System;
 using System.Collections.Concurrent;
@@ -199,11 +199,13 @@ namespace DeckDaLive
     // ---------------------------------------------------------------- servidor
     public class Servidor
     {
-        // preenchidos pelo deck.ps1
+        // preenchidos por quem abre: o programa (.exe) ou o deck.ps1
         public string Pasta = "", Dados = "", ObsJson = "", ObsIni = "", PastaVideos = "", ProcessoObs = "obs64", Chave = "";
         public int Porta = 8787;
-        // lidos pelo deck.ps1
+        public byte[] Tela, Icone; public string PastaSons;   // no programa vem de dentro dele; vazios, saem da Pasta
+        // lidos por quem abre
         public bool ObsLigado, TabletVeio; public string Motivo = "procurando"; public int Tablets { get { return clientes.Count; } }
+        public int TelasDeFora { get { int n = 0; foreach (Cliente c in clientes.Values) if (!c.Local) n++; return n; } }
 
         // so isto pode ser pedido ao OBS. A chave da live (GetStreamServiceSettings) fica de fora de proposito.
         static readonly HashSet<string> Permitidos = new HashSet<string> {
@@ -219,6 +221,7 @@ namespace DeckDaLive
 
         public void Liga()
         {
+            if (PastaSons == null) PastaSons = Path.Combine(Pasta, "sons");
             vivo = true;
             ouvido = new TcpListener(IPAddress.Any, Porta); ouvido.Start(50);
             Linha(Atende); Linha(LacoObs); Linha(LacoMusica);
@@ -246,7 +249,13 @@ namespace DeckDaLive
                 }
                 catch { }
             }
-            bons.AddRange(outros); return bons.ToArray();
+            bons.AddRange(outros); if (bons.Count == 0) { string r = PelaRota(); if (r != "") bons.Add(r); } return bons.ToArray();
+        }
+        // se o Windows nao listou as placas: pergunta por qual endereco ele sairia. Em UDP isso nao manda nada pela rede
+        static string PelaRota()
+        {
+            try { using (Socket s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp)) { s.Connect("192.0.2.1", 9); string ip = ((IPEndPoint)s.LocalEndPoint).Address.ToString(); return ip.StartsWith("127.") || ip.StartsWith("169.254.") || ip == "0.0.0.0" ? "" : ip; } }
+            catch { return ""; }
         }
 
         // ------------------------------------------------------------ OBS
@@ -291,7 +300,7 @@ namespace DeckDaLive
                 try
                 {
                     string senha; int porta; bool ligado; LeObs(out senha, out porta, out ligado);
-                    ClientWebSocket w = new ClientWebSocket();
+                    ClientWebSocket w = new ClientWebSocket(); w.Options.Proxy = null;   // o OBS esta neste computador
                     using (CancellationTokenSource t = new CancellationTokenSource(4000)) w.ConnectAsync(new Uri("ws://127.0.0.1:" + porta), t.Token).Wait();
                     obs = w; motivo = Conversa(w, senha);
                 }
@@ -414,8 +423,8 @@ namespace DeckDaLive
             // "local" = navegador deste computador, chamando pelo nome local (barra site de fora que tente se passar por ele)
             bool local = de != null && IPAddress.IsLoopback(de.Address) && (host == "localhost:" + Porta || host == "127.0.0.1:" + Porta);
 
-            if (metodo == "GET" && (caminho == "/" || caminho == "/index.html")) { Responde(s, 200, "text/html; charset=utf-8", File.ReadAllBytes(Path.Combine(Pasta, "tela.html"))); return; }
-            if (metodo == "GET" && caminho == "/icone.png") { Responde(s, 200, "image/png", File.ReadAllBytes(Path.Combine(Pasta, "icone.png"))); return; }
+            if (metodo == "GET" && (caminho == "/" || caminho == "/index.html")) { Responde(s, 200, "text/html; charset=utf-8", Tela ?? File.ReadAllBytes(Path.Combine(Pasta, "tela.html"))); return; }
+            if (metodo == "GET" && caminho == "/icone.png") { Responde(s, 200, "image/png", Icone ?? File.ReadAllBytes(Path.Combine(Pasta, "icone.png"))); return; }
             if (metodo == "GET" && caminho == "/api/local")
             {
                 if (!local || !cab.ContainsKey("X-Deck")) { Erro(s, 403, "so-no-pc"); return; }
@@ -472,7 +481,6 @@ namespace DeckDaLive
             Manda(s, Json.Obj("ok", true));
         }
 
-        string PastaSons { get { return Path.Combine(Pasta, "sons"); } }
         List<object> Sons()
         {
             List<object> l = new List<object>(); if (!Directory.Exists(PastaSons)) return l; string[] f = Directory.GetFiles(PastaSons); Array.Sort(f, StringComparer.OrdinalIgnoreCase);

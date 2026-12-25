@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Um .exe só. Usa o .NET Framework que já vem no Windows 10 e 11, por isso não pede para instalar nada.
+       Compila em qualquer sistema:  dotnet build -c Release -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>Deck da Live</AssemblyName>
+    <RootNamespace>DeckDaLive</RootNamespace>
+    <LangVersion>8.0</LangVersion>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../deck/icone.ico</ApplicationIcon>
+    <Product>Deck da Live</Product>
+    <AssemblyTitle>Deck da Live</AssemblyTitle>
+    <Description>Painel de botões no tablet para o OBS</Description>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <DebugType>none</DebugType>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../deck/servidor.cs" />
+    <EmbeddedResource Include="../deck/tela.html" LogicalName="tela.html" />
+    <EmbeddedResource Include="../deck/icone.png" LogicalName="icone.png" />
+    <EmbeddedResource Include="../deck/icone.ico" LogicalName="icone.ico" />
+    <EmbeddedResource Include="../deck/sons/*.wav" LogicalName="sons/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../LICENCAS.txt" LogicalName="LICENCAS.txt" />
+    <Reference Include="System.Windows.Forms;System.Drawing" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

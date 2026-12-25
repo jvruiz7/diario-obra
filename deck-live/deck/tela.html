@@ -2624,7 +2624,7 @@ function abre(i) {
   f.append(campo('O que faz', escolhe(Object.entries(TIPOS).map(([k, t]) => [k, t.n + (t.pc && !S.local ? ' (crie pelo computador)' : ''), t.pc && !S.local]), b.tipo, v => { const era = b.nome; b.tipo = v; b.valor = ''; b.icone = TIPOS[v].icone; delete b.mic; b.segurar = v === 'live' || undefined; const p = opcoes(b).find(o => !o.grupo); b.valor = p ? p[0] : ''; b.nome = nomeDe(b) || era; refaz(); })));
   const ops = opcoes(b);
   if (ops.length) f.append(campo({ cena: 'Qual cena', mudo: 'Qual som', fonte: 'O que mostrar ou esconder', som: 'Qual som', midia: 'Qual comando', pagina: 'Qual página' }[b.tipo], escolhe(ops, b.valor, v => { b.valor = v; b.nome = nomeDe(b); if (b.tipo === 'midia') b.icone = MIDIA[v][1]; if (b.tipo === 'cena' && CENAS[v]) b.icone = CENAS[v]; refaz(); })));
-  else if (b.tipo === 'som') f.append(cria('p', 'dica', 'Ponha arquivos .mp3 ou .wav na pasta deck/sons, no computador, e abra o deck de novo.'));
+  else if (b.tipo === 'som') f.append(cria('p', 'dica', 'Ponha arquivos .mp3 ou .wav na pasta de sons do deck, no computador, e recarregue esta página.'));
   if (b.tipo === 'cena') f.append(campo('E o microfone, ao trocar', escolhe([['', 'Não mexe'], ['mudo', 'Fica mudo'], ['liga', 'Liga']], b.mic || '', v => { b.mic = v || undefined; mudou(); })));
   if (b.tipo === 'tecla') { const t = texto(b.valor, v => { b.valor = v.trim().toLowerCase(); mudou(); }, 'ctrl+shift+m'); t.onkeydown = e => { if (['Tab', 'Backspace', 'Delete'].includes(e.key) && !e.ctrlKey && !e.altKey) return; e.preventDefault(); const k = combina(e); if (k) { t.value = b.valor = k; mudou(); } }; t.disabled = !S.local; f.append(campo('Clique aqui e aperte as teclas', t)); }
   if (b.tipo === 'abrir') { const t = texto(b.valor, v => { b.valor = v.trim().replace(/^"|"$/g, ''); mudou(); }, 'https://kick.com ou C:\\...\\programa.exe'); t.disabled = !S.local; f.append(campo('Endereço do site ou caminho do programa', t)); }
@@ -2687,7 +2687,7 @@ setInterval(relogios, 1000); setInterval(() => { if (S.obs && !document.hidden) 
 function demonstra() { }
 (async () => {
   if (DEMO) return demonstra(); relogios();
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) try { onde = await (await fetch('/api/local', { headers: { 'X-Deck': '1' } })).json(); chave = onde.chave; S.local = true; mostraLiga(); return conecta(); } catch (e) { }
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) try { onde = await (await fetch('/api/local', { headers: { 'X-Deck': '1' } })).json(); chave = onde.chave; S.local = true; if (location.hash === '#editar') edita = true; else mostraLiga(); return conecta(); } catch (e) { }
   chave = decodeURIComponent(location.hash.slice(1)); try { chave = chave || localStorage.deck || ''; } catch (e) { } if (!chave) return pedeCodigo();
   try { await api('/api/botoes'); lembra(); conecta(); } catch (e) { if (e.cod === 401) pedeCodigo(true); else tentaDeNovo(); }
 })();

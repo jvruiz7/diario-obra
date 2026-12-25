@@ -1,13 +1,15 @@
 // Teste de ponta a ponta: um tablet simulado toca nos botões e a conferência é feita direto no OBS, por outra conexão.
-//   node testa.mjs http://IP:8787 CODIGO SENHA_DO_OBS PASTA_DAS_FOTOS     (deck.ps1 -Teste e um OBS com as cenas do pacote já abertos)
+//   node testa.mjs http://IP:8787 CODIGO SENHA_DO_OBS PASTA_DAS_FOTOS     (o deck e um OBS com as cenas do pacote já abertos)
+//   Com o programa (.exe) aberto, no Windows ou no Wine: WINDOWS=1 na frente do comando.
 import { createHash } from 'node:crypto'; import { createRequire } from 'node:module';
-const { chromium } = createRequire('/')('playwright'); const [, , H, K, SENHA, FOTOS] = process.argv; const espera = ms => new Promise(r => setTimeout(r, ms));
+const { chromium } = createRequire('/')('playwright'); const [, , H, K, SENHA, FOTOS] = process.argv, WIN = !!process.env.WINDOWS; const espera = ms => new Promise(r => setTimeout(r, ms));
 let ruins = 0; const ok = (n, v, x = '') => { if (!v) ruins++; console.log((v ? 'ok    ' : 'FALHA ') + n + (v ? '' : ' -> ' + JSON.stringify(x))); };
 // conexão direta com o OBS, sem passar pelo deck
 const w = new WebSocket('ws://127.0.0.1:4455'), pend = {}; let n = 0; const sha = s => createHash('sha256').update(s).digest('base64');
 await new Promise(r => { w.onmessage = e => { const m = JSON.parse(e.data); if (m.op === 0) w.send(JSON.stringify({ op: 1, d: { rpcVersion: 1, eventSubscriptions: 0, authentication: sha(sha(SENHA + m.d.authentication.salt) + m.d.authentication.challenge) } })); else if (m.op === 2) r(); else if (m.op === 7) pend[m.d.requestId](m.d); }; });
 const obs = (t, d) => new Promise(r => { const id = String(++n); pend[id] = x => r(x.responseData || x.requestStatus); w.send(JSON.stringify({ op: 6, d: { requestType: t, requestId: id, requestData: d } })); });
 const ate = async (f, ms = 6000) => { const t = Date.now(); let v; while (Date.now() - t < ms) { v = await f(); if (v) return v; await espera(60); } return v; };
+const manda = (cam, c) => fetch(H + cam, { method: 'POST', headers: { 'X-Chave': K }, body: JSON.stringify(c) }).then(async r => [r.status, (await r.json()).erro]);
 const cena = async () => (await obs('GetCurrentProgramScene')).currentProgramSceneName;
 
 const nav = await chromium.launch(), erros = [];
@@ -24,7 +26,7 @@ await obs('SetInputMute', { inputName: 'Microfone', inputMuted: false }); ok('mu
 await b('Visual').tap(); ok('Visual vai para a mesma cena da versão B', await ate(async () => await cena() === 'B · Conversa'), await cena()); await t.waitForFunction(() => document.body.dataset.t === 'B'); ok('o deck muda de visual junto', true); await espera(1800); await t.screenshot({ path: FOTOS + '/tablet-b.png' });
 await t.locator('.aba', { hasText: 'Sons' }).click(); await espera(300);
 const item = async () => (await obs('GetSceneItemList', { sceneName: 'B · Conversa' })).sceneItems.find(i => /câmera/.test(i.sourceName)); ok('câmera começa aparecendo', (await item()).sceneItemEnabled); await b('Câmera').tap(); ok('esconde a câmera com a moldura', await ate(async () => !(await item()).sceneItemEnabled)); await espera(300); await b('Câmera').tap(); ok('mostra de novo', await ate(async () => (await item()).sceneItemEnabled));
-await b('Buzina').tap(); ok('som fora do Windows avisa em vez de calar', await ate(async () => /Windows/.test(await t.locator('#recado').textContent())), await t.locator('#recado').textContent()); await t.screenshot({ path: FOTOS + '/sons-b.png' });
+await b('Buzina').tap(); if (WIN) { await espera(500); ok('som toca sem reclamar', (await t.locator('#recado').textContent()) !== 'O Windows não conseguiu tocar esse arquivo' && (await manda('/api/pc', { acao: 'som', valor: 'acertou.wav' }))[0] === 200); } else ok('som fora do Windows avisa em vez de calar', await ate(async () => /Windows/.test(await t.locator('#recado').textContent())), await t.locator('#recado').textContent()); await t.screenshot({ path: FOTOS + '/sons-b.png' });
 await t.locator('.aba', { hasText: 'Live' }).click(); await b('Gravar').tap(); ok('grava', await ate(async () => (await obs('GetRecordStatus')).outputActive)); ok('conta o tempo da gravação', await ate(async () => /00:00:0[1-6]/.test(await b('Gravando').locator('.s').textContent()), 7000)); await b('Gravando').tap(); ok('para de gravar', await ate(async () => !(await obs('GetRecordStatus')).outputActive));
 // ao vivo: toque curto não vale
 await b('Ao vivo').tap(); await espera(700); ok('toque curto não entra no ar', !(await obs('GetStreamStatus')).outputActive); ok('e explica por quê', /Segure/.test(await t.locator('#recado').textContent()));
@@ -38,7 +40,7 @@ const a = await b('Começa').boundingBox(), z = await b('Valeu').boundingBox(); 
 const guardado = await (await fetch(`${H}/api/botoes?chave=${K}`)).json(), l = guardado.paginas[0].botoes; ok('nome novo guardado no PC', l.some(x => x && x.nome === 'Fui dormir')); ok('arrastar troca de lugar', l[0].nome === 'Valeu' && l[6].nome === 'Começa', l.map(x => x && x.nome));
 await t.reload(); await t.waitForSelector('.b.on'); ok('continua depois de recarregar', await b('Fui dormir').count() === 1);
 // segurança
-const manda = (cam, c) => fetch(H + cam, { method: 'POST', headers: { 'X-Chave': K }, body: JSON.stringify(c) }).then(async r => [r.status, (await r.json()).erro]);
+
 const mau = JSON.parse(JSON.stringify(guardado)); mau.paginas[0].botoes[0] = { tipo: 'abrir', valor: 'calc.exe', nome: 'x', icone: 'star' };
 ok('pela rede não dá para criar botão que abre programa', (await manda('/api/botoes', mau)).join() === '403,so-no-pc'); ok('nem para mandar abrir', (await manda('/api/pc', { acao: 'abrir', valor: 'calc.exe' })).join() === '403,so-guardado'); ok('nem apertar teclas soltas', (await manda('/api/pc', { acao: 'tecla', valor: 'win+r' })).join() === '403,so-guardado');
 ok('som fora da pasta não toca', (await manda('/api/pc', { acao: 'som', valor: '../deck.ps1' })).join() === '404,som'); for (const x of ['GetStreamServiceSettings', 'SetStreamServiceSettings', 'GetPersistentData', 'CallVendorRequest']) ok(`OBS: ${x} barrado`, (await manda('/api/obs', { cliente: 1, id: 1, tipo: x })).join() === '403,nao-permitido');
@@ -48,5 +50,5 @@ const s = await abre(1000, 700, `${H}/#ZZZZ-9999`); await s.waitForSelector('#en
 for (const [nome, x, y] of [['ipad-em-pe', 744, 1133], ['celular', 844, 390], ['celular-em-pe', 390, 844], ['tablet-pequeno', 1024, 600]]) { const p = await abre(x, y); await p.waitForSelector('.b.on'); await espera(1300); const fora = await p.evaluate(() => [...document.querySelectorAll('.b .n,.b .s,.b .ic,.redondo:not([hidden]),.aba')].filter(e => { const r = e.getBoundingClientRect(), q = (e.closest('.b') || document.documentElement).getBoundingClientRect(); return r.width && (r.right > q.right + 1 || r.bottom > q.bottom + 1 || r.left < q.left - 1 || r.top < q.top - 1); }).map(e => e.textContent || e.id)); ok(`${nome}: nada vazando`, !fora.length, fora); await p.screenshot({ path: `${FOTOS}/${nome}.png` }); await p.close(); }
 // no computador
 const pc = await abre(1366, 768, H.replace(/\/\/[^:]+/, '//localhost'), { hasTouch: false }); await pc.waitForSelector('#qr svg'); await espera(400); await pc.screenshot({ path: FOTOS + '/pc.png' }); await pc.locator('#liga .bt.p').click(); await pc.locator('#bEdita').click(); await pc.locator('.b', { hasText: 'Visual' }).click(); await pc.locator('#folha select').first().selectOption('tecla'); const cx = pc.locator('#folha input[type=text]').first(); await cx.click(); await pc.keyboard.press('Control+Shift+M'); await espera(700); ok('no PC cria botão de teclas', JSON.stringify(await (await fetch(`${H}/api/botoes?chave=${K}`)).json()).includes('"valor":"ctrl+shift+m"'));
-ok('agora o tablet pode usar esse', (await manda('/api/pc', { acao: 'tecla', valor: 'ctrl+shift+m' }))[1] === 'so-windows'); ok('e o tablet recebeu o botão novo', await ate(() => b('Teclas').count(), 3000));
+ok('agora o tablet pode usar esse', WIN ? (await manda('/api/pc', { acao: 'tecla', valor: 'ctrl+shift+m' }))[0] === 200 : (await manda('/api/pc', { acao: 'tecla', valor: 'ctrl+shift+m' }))[1] === 'so-windows'); ok('e o tablet recebeu o botão novo', await ate(() => b('Teclas').count(), 3000));
 ok('nenhum erro na página', !erros.length, erros); await nav.close(); console.log(ruins ? `\n${ruins} falha(s)` : '\ntudo certo'); process.exit(ruins ? 1 : 0);
