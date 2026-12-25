@@ -74,7 +74,7 @@ try {
         # já instalado: câmera, link dos avisos e o que mais foi ajustado ficam, a não ser que a pessoa peça
         $grava = (-not $Teste) -and ((Read-Host 'As cenas já estão no OBS. Refazer do zero? Perde a câmera e o link dos avisos (S/N)') -match '^[sS]')
     }
-    if ($grava) { Grava $arqCenas $txt } else { Diz 'Cenas mantidas como estavam.' }
+    if ($grava) { Grava $arqCenas $txt } else { Diz 'Cenas mantidas como estavam. Para trocar só o chat, abra depois o INSTALAR-CHAT.' }
 
     # 5. perfil: 1080p, 60 quadros, 6000 kbps
     $dirPerfil = Join-Path $PastaObs ('basic/profiles/' + $perfil.Replace(' ', '_')); [void](New-Item -ItemType Directory -Force -Path $dirPerfil)

@@ -40,6 +40,8 @@ ANTES DA PRIMEIRA LIVE
 
    O chat da cena Conversa é do pacote e lê o chat da Kick sozinho. Escreva algo
    no seu chat para ver. O que a moderação apaga na Kick some da tela também.
+   Já usava o pacote e quer só o chat novo? Feche o OBS e dê dois cliques em
+   INSTALAR-CHAT. Ele troca o chat e deixa o resto das cenas como está.
    Trocou o arquivo chat.html? Clique com o botão direito na fonte "Chat A" ou
    "Chat B" > Propriedades > Atualizar cache da página atual.
 
