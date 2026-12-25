@@ -41,7 +41,7 @@ try {
     if ($Destino -ne (Resolve-Path -LiteralPath $origem).ProviderPath) {
         Diz 'Copiando os vídeos...'
         foreach ($p in 'A', 'B') { Copy-Item -LiteralPath (Join-Path $origem $p) -Destination $Destino -Recurse -Force }
-        Copy-Item -LiteralPath (Join-Path $origem 'LEIA-ME.txt') -Destination $Destino -Force
+        foreach ($t in 'LEIA-ME.txt', 'COMECE-AQUI.txt') { Copy-Item -LiteralPath (Join-Path $origem $t) -Destination $Destino -Force }
     }
     $pasta = $Destino.Replace('\', '/')
 
