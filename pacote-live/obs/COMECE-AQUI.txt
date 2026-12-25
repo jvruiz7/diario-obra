@@ -1,0 +1,50 @@
+COMO COLOCAR NO OBS
+===================
+
+1. Extraia o ZIP inteiro (botão direito > Extrair Tudo).
+2. Feche o OBS e dê dois cliques em INSTALAR-NO-OBS.
+   Se o Windows mostrar um aviso azul: Mais informações > Executar assim mesmo.
+   O instalador copia os vídeos para a pasta Vídeos, cria as cenas e o perfil,
+   e põe um atalho na área de trabalho. As cenas que você já tem não mudam.
+3. Abra o OBS por esse atalho.
+
+
+O QUE SÓ VOCÊ PODE FAZER
+------------------------
+
+CHAVE DA LIVE (uma vez)
+   Na Kick: painel do criador > canal > URL e chave de transmissão.
+   No OBS: Configurações > Transmissão. Cole a chave.
+   Confira se o servidor é igual ao que a Kick mostra; se for outro, cole o seu.
+   Não mostre essa chave para ninguém.
+
+AVISOS (uma vez)
+   Crie a conta num serviço de avisos para Kick (KickBot, BotRix ou outro).
+   Suba os arquivos da pasta avisos, com as medidas que estão no LEIA-ME.
+   Copie o link que ele dá. No OBS: dois cliques na fonte "Avisos" e cole em URL.
+   Vale para todas as cenas de uma vez.
+
+CÂMERA
+   Se a sua não aparecer: dois cliques na fonte "Câmera" e escolha.
+
+
+ANTES DA PRIMEIRA LIVE
+----------------------
+   Clique em "Iniciar gravação", troque de cena, fale um pouco e veja o vídeo.
+   O som da transição sai para quem assiste, mas não toca no seu fone.
+
+   O jogo não apareceu? Deixe ele em tela cheia ou sem bordas. Se não resolver,
+   ligue o olho da fonte "Tela inteira (reserva)" e escolha o monitor do jogo.
+   Atenção: ela mostra tudo o que estiver nesse monitor.
+
+   O chat usa a página de chat da Kick. Se ficar feio, troque o link da fonte
+   "Chat da Kick" pelo do chat do serviço de avisos.
+
+   A live trava? Configurações > Saída: baixe de 6000 para 4500 kbps.
+   Deu erro de codificador? No mesmo lugar, escolha x264.
+
+
+AS CENAS
+--------
+   A = preto e ciano    B = quarto à noite
+   Começa, Jogo, Conversa, Voltamos, Valeu, Offline
